@@ -126,6 +126,22 @@ pub struct MonitorRow {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RecentCheckDto {
+    pub is_up: bool,
+    pub latency_ms: i64,
+    pub checked_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct LatencyStatsDto {
+    pub p50_ms: Option<i64>,
+    pub p95_ms: Option<i64>,
+    pub max_ms: Option<i64>,
+    pub min_ms: Option<i64>,
+    pub sample_count: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct MonitorDto {
     pub id: String,
     pub name: String,
@@ -156,6 +172,7 @@ pub struct MonitorDto {
     pub updated_at: String,
     pub channel_ids: Vec<String>,
     pub recent_latencies: Vec<i64>,
+    pub recent_checks: Vec<RecentCheckDto>,
 }
 
 impl MonitorDto {
@@ -163,6 +180,7 @@ impl MonitorDto {
         row: &MonitorRow,
         channel_ids: Vec<String>,
         recent_latencies: Vec<i64>,
+        recent_checks: Vec<RecentCheckDto>,
     ) -> Self {
         let headers: HashMap<String, String> =
             serde_json::from_str(&row.headers_json).unwrap_or_default();
@@ -196,6 +214,7 @@ impl MonitorDto {
             updated_at: row.updated_at.clone(),
             channel_ids,
             recent_latencies,
+            recent_checks,
         }
     }
 }
@@ -330,6 +349,25 @@ impl From<&IncidentRow> for IncidentDto {
     }
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct UserIncidentDto {
+    pub id: String,
+    pub monitor_id: String,
+    pub monitor_name: String,
+    pub monitor_type: String,
+    pub kind: String,
+    pub summary: String,
+    pub diff_before: Option<String>,
+    pub diff_after: Option<String>,
+    pub started_at: String,
+    pub resolved_at: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ListIncidentsResponse {
+    pub incidents: Vec<UserIncidentDto>,
+}
+
 #[derive(Debug, Clone, FromRow, Serialize, Deserialize)]
 pub struct NotificationChannelRow {
     pub id: String,
@@ -441,6 +479,7 @@ pub struct PublicStatusResponseDto {
     pub app_name: String,
     pub status_page: PublicStatusPageMetaDto,
     pub overall_status: String,
+    pub overall_uptime_90d_pct: f64,
     pub monitors: Vec<PublicStatusMonitorDto>,
     pub incidents: Vec<PublicStatusIncidentDto>,
 }

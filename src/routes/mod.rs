@@ -1,6 +1,7 @@
 pub mod admin;
 pub mod auth;
 pub mod channels;
+pub mod incidents;
 pub mod monitors;
 pub mod public;
 pub mod status_pages;
@@ -27,13 +28,14 @@ struct HourAggregateRow {
     up_checks: i64,
 }
 
-/// Computes 90-day daily uptime bars and 90-day uptime percentage by merging
-/// persisted `hourly_rollups` with live `check_results` (where live raw buckets
-/// override/fill any matching hour bucket so newly created monitors reflect uptime immediately).
-pub async fn compute_daily_bars_and_uptime(
+/// Computes 90-day daily uptime bars, 90-day uptime percentage, and aggregated
+/// `(overall_total, overall_up)` check counts by merging persisted `hourly_rollups`
+/// with live `check_results` (where live raw buckets override/fill any matching hour bucket
+/// so newly created monitors reflect uptime immediately).
+pub async fn compute_daily_bars_and_uptime_with_counts(
     pool: &SqlitePool,
     monitor_id: &str,
-) -> Result<(Vec<DailyBarDto>, f64), sqlx::Error> {
+) -> Result<(Vec<DailyBarDto>, f64, i64, i64), sqlx::Error> {
     let today = Utc::now().date_naive();
     let start_date = today - ChronoDuration::days(89);
     let start_boundary = format!("{}T00:00:00Z", start_date.format("%Y-%m-%d"));
@@ -121,5 +123,17 @@ pub async fn compute_daily_bars_and_uptime(
         ((overall_up as f64 / overall_total as f64) * 10000.0).round() / 100.0
     };
 
+    Ok((bars, uptime_90d_pct, overall_total, overall_up))
+}
+
+/// Computes 90-day daily uptime bars and 90-day uptime percentage by merging
+/// persisted `hourly_rollups` with live `check_results` (where live raw buckets
+/// override/fill any matching hour bucket so newly created monitors reflect uptime immediately).
+pub async fn compute_daily_bars_and_uptime(
+    pool: &SqlitePool,
+    monitor_id: &str,
+) -> Result<(Vec<DailyBarDto>, f64), sqlx::Error> {
+    let (bars, uptime_90d_pct, _, _) =
+        compute_daily_bars_and_uptime_with_counts(pool, monitor_id).await?;
     Ok((bars, uptime_90d_pct))
 }

@@ -11,8 +11,8 @@ use uuid::Uuid;
 use crate::checker::validate_css_selector;
 use crate::models::{
     format_utc_rfc3339, now_utc_rfc3339, CheckResultDto, CheckResultRow, DailyBarDto,
-    HourlyRollupDto, HourlyRollupRow, IncidentDto, IncidentRow, MonitorDto, MonitorRow,
-    MonitorSummaryDto, MAX_INTERVAL_SECS,
+    HourlyRollupDto, HourlyRollupRow, IncidentDto, IncidentRow, LatencyStatsDto, MonitorDto,
+    MonitorRow, MonitorSummaryDto, RecentCheckDto, MAX_INTERVAL_SECS,
 };
 use crate::routes::{api_err, compute_daily_bars_and_uptime, ApiResult};
 use crate::scheduler::execute_and_persist_check;
@@ -81,6 +81,7 @@ pub struct MonitorSingleResponse {
 pub struct MonitorDetailResponse {
     pub monitor: MonitorDto,
     pub checks: Vec<CheckResultDto>,
+    pub latency_stats: LatencyStatsDto,
     pub hourly_rollups: Vec<HourlyRollupDto>,
     pub daily_uptime: Vec<DailyBarDto>,
     pub incidents: Vec<IncidentDto>,
@@ -102,24 +103,75 @@ async fn load_monitor_channel_ids(
         .await
 }
 
-async fn load_recent_latencies(
+#[derive(sqlx::FromRow)]
+struct RecentCheckQueryRow {
+    is_up: i64,
+    latency_ms: i64,
+    checked_at: String,
+}
+
+async fn load_recent_checks(
     pool: &SqlitePool,
     monitor_id: &str,
-) -> Result<Vec<i64>, sqlx::Error> {
-    let mut rows: Vec<i64> = sqlx::query_scalar(
-        "SELECT latency_ms FROM check_results WHERE monitor_id = ? ORDER BY checked_at DESC, id DESC LIMIT 20",
+) -> Result<(Vec<i64>, Vec<RecentCheckDto>), sqlx::Error> {
+    let mut rows: Vec<RecentCheckQueryRow> = sqlx::query_as(
+        "SELECT is_up, latency_ms, checked_at FROM check_results WHERE monitor_id = ? ORDER BY checked_at DESC, id DESC LIMIT 20",
     )
     .bind(monitor_id)
     .fetch_all(pool)
     .await?;
     rows.reverse();
-    Ok(rows)
+    let mut recent_latencies = Vec::with_capacity(rows.len());
+    let mut recent_checks = Vec::with_capacity(rows.len());
+    for r in rows {
+        recent_latencies.push(r.latency_ms);
+        recent_checks.push(RecentCheckDto {
+            is_up: r.is_up != 0,
+            latency_ms: r.latency_ms,
+            checked_at: r.checked_at,
+        });
+    }
+    Ok((recent_latencies, recent_checks))
+}
+
+fn compute_latency_stats(checks: &[CheckResultDto]) -> LatencyStatsDto {
+    if checks.is_empty() {
+        return LatencyStatsDto {
+            p50_ms: None,
+            p95_ms: None,
+            max_ms: None,
+            min_ms: None,
+            sample_count: 0,
+        };
+    }
+
+    let mut latencies: Vec<i64> = checks.iter().map(|c| c.latency_ms).collect();
+    latencies.sort_unstable();
+    let n = latencies.len();
+    let idx = |p: f64| -> usize {
+        (((n as f64) * p).ceil() as usize)
+            .saturating_sub(1)
+            .min(n - 1)
+    };
+
+    LatencyStatsDto {
+        p50_ms: Some(latencies[idx(0.50)]),
+        p95_ms: Some(latencies[idx(0.95)]),
+        max_ms: Some(latencies[n - 1]),
+        min_ms: Some(latencies[0]),
+        sample_count: n,
+    }
 }
 
 async fn build_monitor_dto(pool: &SqlitePool, row: &MonitorRow) -> Result<MonitorDto, sqlx::Error> {
     let channel_ids = load_monitor_channel_ids(pool, &row.id).await?;
-    let recent_latencies = load_recent_latencies(pool, &row.id).await?;
-    Ok(MonitorDto::from_row(row, channel_ids, recent_latencies))
+    let (recent_latencies, recent_checks) = load_recent_checks(pool, &row.id).await?;
+    Ok(MonitorDto::from_row(
+        row,
+        channel_ids,
+        recent_latencies,
+        recent_checks,
+    ))
 }
 
 fn validate_headers_no_host(
@@ -463,6 +515,7 @@ pub async fn get_monitor(
     .await
     .map_err(|e| api_err(StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
     let checks: Vec<CheckResultDto> = check_rows.iter().map(CheckResultDto::from).collect();
+    let latency_stats = compute_latency_stats(&checks);
 
     let start_90d = format!(
         "{}T00:00:00Z",
@@ -495,6 +548,7 @@ pub async fn get_monitor(
     Ok(Json(MonitorDetailResponse {
         monitor,
         checks,
+        latency_stats,
         hourly_rollups,
         daily_uptime,
         incidents,

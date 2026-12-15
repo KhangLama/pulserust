@@ -1,12 +1,26 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>{{APP_NAME}} — Uptime, SSL &amp; Web-Change Monitoring</title>
+  <title>{{APP_NAME}} - Uptime, SSL &amp; Web-Change Monitoring</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23f97316'/%3E%3Cpolyline points='20 12 17 12 14.5 19 9.5 5 7 12 4 12' fill='none' stroke='%2309090b' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <script>
+    (() => {
+      try {
+        var saved = localStorage.getItem('pulserust_theme');
+        var theme = (saved === 'light' || saved === 'dark')
+          ? saved
+          : (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+        document.documentElement.setAttribute('data-theme', theme);
+      } catch (_) {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      }
+    })();
+  </script>
   <style>
-    :root {
+    :root,
+    [data-theme="dark"] {
       --bg-base: #09090b;
       --bg-surface: #111115;
       --bg-elevated: #18181d;
@@ -15,24 +29,87 @@
       --border-strong: #3a3a46;
       --text-primary: #f4f4f5;
       --text-secondary: #a1a1aa;
-      --text-muted: #71717a;
+      --text-muted: #8e8e98;
       --accent: #f97316;
       --accent-hover: #ea580c;
+      --accent-text: #fb923c;
+      --accent-on: #09090b;
       --accent-soft: rgba(249, 115, 22, 0.14);
+      --topbar-bg: rgba(9, 9, 11, 0.90);
+      --bar-empty: #27272f;
+      --tooltip-bg: #111115;
+      --code-text: #fdba74;
+      --diff-before-text: #fca5a5;
+      --diff-after-text: #86efac;
+      --alert-error-text: #fca5a5;
+      --alert-success-text: #86efac;
+      --alert-info-text: #fdba74;
       --green: #22c55e;
+      --green-text: #4ade80;
       --green-soft: rgba(34, 197, 94, 0.14);
       --red: #ef4444;
+      --red-text: #f87171;
       --red-soft: rgba(239, 68, 68, 0.14);
       --amber: #f59e0b;
+      --amber-text: #fbbf24;
       --amber-soft: rgba(245, 158, 11, 0.14);
       --blue: #3b82f6;
       --blue-soft: rgba(59, 130, 246, 0.14);
       --zinc-soft: rgba(113, 113, 122, 0.18);
+      --backdrop-bg: rgba(9, 9, 11, 0.72);
+      --shadow-lg: 0 18px 40px rgba(9, 9, 11, 0.58);
+      --shadow-sm: 0 2px 8px rgba(9, 9, 11, 0.45);
+      --chart-grid: #27272f;
+      --skeleton-from: #18181d;
+      --skeleton-to: #24242c;
       --radius: 10px;
       --radius-sm: 6px;
-      --shadow-lg: 0 20px 50px rgba(0, 0, 0, 0.65);
-      --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
       --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    [data-theme="light"] {
+      --bg-base: #f4f4f5;
+      --bg-surface: #fafafa;
+      --bg-elevated: #ececef;
+      --bg-hover: #e4e4e7;
+      --border: #d4d4d8;
+      --border-strong: #a1a1aa;
+      --text-primary: #18181b;
+      --text-secondary: #3f3f46;
+      --text-muted: #52525b;
+      --accent: #f97316;
+      --accent-hover: #ea580c;
+      --accent-text: #9a3412;
+      --accent-on: #09090b;
+      --accent-soft: rgba(249, 115, 22, 0.14);
+      --topbar-bg: rgba(244, 244, 245, 0.92);
+      --bar-empty: #d4d4d8;
+      --tooltip-bg: #fafafa;
+      --code-text: #9a3412;
+      --diff-before-text: #991b1b;
+      --diff-after-text: #166534;
+      --alert-error-text: #991b1b;
+      --alert-success-text: #166534;
+      --alert-info-text: #9a3412;
+      --green: #16a34a;
+      --green-text: #166534;
+      --green-soft: rgba(22, 163, 74, 0.14);
+      --red: #dc2626;
+      --red-text: #991b1b;
+      --red-soft: rgba(220, 38, 38, 0.14);
+      --amber: #d97706;
+      --amber-text: #92400e;
+      --amber-soft: rgba(217, 119, 6, 0.14);
+      --blue: #2563eb;
+      --blue-soft: rgba(37, 99, 235, 0.14);
+      --zinc-soft: rgba(113, 113, 122, 0.16);
+      --backdrop-bg: rgba(24, 24, 27, 0.45);
+      --shadow-lg: 0 16px 36px rgba(24, 24, 27, 0.12);
+      --shadow-sm: 0 2px 8px rgba(24, 24, 27, 0.08);
+      --chart-grid: #d4d4d8;
+      --skeleton-from: #e4e4e7;
+      --skeleton-to: #d4d4d8;
     }
 
     *, *::before, *::after {
@@ -48,11 +125,12 @@
       font-size: 14px;
       line-height: 1.5;
       -webkit-font-smoothing: antialiased;
-      min-height: 100vh;
+      min-height: 100dvh;
+      overflow-x: hidden;
     }
 
     a {
-      color: var(--accent);
+      color: var(--accent-text);
       text-decoration: none;
     }
     a:hover {
@@ -62,6 +140,11 @@
     button, input, select, textarea {
       font-family: inherit;
       font-size: inherit;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
     }
 
     .hidden {
@@ -80,19 +163,30 @@
       align-items: center;
       justify-content: center;
       gap: 6px;
-      padding: 8px 14px;
+      padding: 7px 13px;
       border-radius: var(--radius-sm);
       border: 1px solid var(--border);
       background: var(--bg-elevated);
       color: var(--text-primary);
       font-weight: 500;
       cursor: pointer;
-      transition: background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+      transition: background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease, transform 0.1s ease;
       white-space: nowrap;
+      text-decoration: none;
     }
     .btn:hover:not(:disabled) {
       background: var(--bg-hover);
       border-color: var(--border-strong);
+      text-decoration: none;
+    }
+    .btn:active:not(:disabled),
+    .nav-tab:active,
+    .filter-pill:active,
+    .view-btn:active,
+    .auth-tab:active,
+    .poll-pill:active,
+    .monitor-name-btn:active {
+      transform: translateY(1px) scale(0.98);
     }
     .btn:disabled {
       opacity: 0.5;
@@ -101,7 +195,7 @@
     .btn-primary {
       background: var(--accent);
       border-color: var(--accent);
-      color: #09090b;
+      color: var(--accent-on);
       font-weight: 600;
     }
     .btn-primary:hover:not(:disabled) {
@@ -110,8 +204,8 @@
     }
     .btn-danger {
       background: transparent;
-      border-color: rgba(239, 68, 68, 0.35);
-      color: var(--red);
+      border-color: rgba(239, 68, 68, 0.4);
+      color: var(--red-text);
     }
     .btn-danger:hover:not(:disabled) {
       background: var(--red-soft);
@@ -123,8 +217,8 @@
     }
     .btn-icon {
       padding: 6px;
-      width: 30px;
-      height: 30px;
+      width: 32px;
+      height: 32px;
     }
 
     /* Form Controls */
@@ -156,12 +250,20 @@
       border: 1px solid var(--border);
       background: var(--bg-base);
       color: var(--text-primary);
-      outline: none;
       transition: border-color 0.15s ease, box-shadow 0.15s ease;
     }
+    .input::placeholder {
+      color: var(--text-muted);
+      opacity: 1;
+    }
     .input:focus {
+      outline: none;
       border-color: var(--accent);
       box-shadow: 0 0 0 2px var(--accent-soft);
+    }
+    .input:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
     }
     textarea.input {
       resize: vertical;
@@ -184,7 +286,7 @@
       cursor: pointer;
     }
     .help-text {
-      font-size: 11px;
+      font-size: 12px;
       color: var(--text-muted);
     }
 
@@ -199,17 +301,17 @@
     .alert-error {
       background: var(--red-soft);
       border-color: rgba(239, 68, 68, 0.35);
-      color: #fca5a5;
+      color: var(--alert-error-text);
     }
     .alert-success {
       background: var(--green-soft);
       border-color: rgba(34, 197, 94, 0.35);
-      color: #86efac;
+      color: var(--alert-success-text);
     }
     .alert-info {
       background: var(--accent-soft);
       border-color: rgba(249, 115, 22, 0.35);
-      color: #fdba74;
+      color: var(--alert-info-text);
     }
 
     /* Badges & Pills */
@@ -223,19 +325,22 @@
       font-weight: 600;
       letter-spacing: 0.02em;
       text-transform: uppercase;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
     .pill-dot {
       width: 7px;
       height: 7px;
       border-radius: 50%;
+      flex-shrink: 0;
     }
-    .pill-up { background: var(--green-soft); color: #4ade80; }
-    .pill-up .pill-dot { background: var(--green); box-shadow: 0 0 8px var(--green); }
-    .pill-down { background: var(--red-soft); color: #f87171; }
-    .pill-down .pill-dot { background: var(--red); box-shadow: 0 0 8px var(--red); }
+    .pill-up { background: var(--green-soft); color: var(--green-text); }
+    .pill-up .pill-dot { background: var(--green); box-shadow: 0 0 0 2px var(--green-soft); }
+    .pill-down { background: var(--red-soft); color: var(--red-text); }
+    .pill-down .pill-dot { background: var(--red); box-shadow: 0 0 0 2px var(--red-soft); }
     .pill-paused { background: var(--zinc-soft); color: var(--text-secondary); }
     .pill-paused .pill-dot { background: var(--text-muted); }
-    .pill-pending { background: var(--amber-soft); color: #fbbf24; }
+    .pill-pending { background: var(--amber-soft); color: var(--amber-text); }
     .pill-pending .pill-dot { background: var(--amber); }
 
     .badge {
@@ -251,102 +356,184 @@
       color: var(--text-secondary);
       text-transform: uppercase;
       letter-spacing: 0.03em;
+      white-space: nowrap;
     }
     .badge-accent {
       background: var(--accent-soft);
-      border-color: rgba(249, 115, 22, 0.3);
-      color: #fb923c;
+      border-color: rgba(249, 115, 22, 0.32);
+      color: var(--accent-text);
     }
     .badge-ssl-ok {
       background: var(--green-soft);
-      border-color: rgba(34, 197, 94, 0.25);
-      color: #4ade80;
+      border-color: rgba(34, 197, 94, 0.3);
+      color: var(--green-text);
     }
     .badge-ssl-warn {
       background: var(--amber-soft);
-      border-color: rgba(245, 158, 11, 0.3);
-      color: #fbbf24;
+      border-color: rgba(245, 158, 11, 0.32);
+      color: var(--amber-text);
     }
     .badge-ssl-crit {
       background: var(--red-soft);
       border-color: rgba(239, 68, 68, 0.35);
-      color: #f87171;
+      color: var(--red-text);
     }
 
     /* Brand Mark */
     .brand {
       display: inline-flex;
       align-items: center;
-      gap: 10px;
+      gap: 9px;
       font-weight: 700;
-      font-size: 17px;
+      font-size: 16px;
       letter-spacing: -0.02em;
       color: var(--text-primary);
+      white-space: nowrap;
+      flex-shrink: 0;
     }
     .brand-icon {
-      width: 30px;
-      height: 30px;
-      border-radius: 8px;
-      background: linear-gradient(135deg, var(--accent), #c2410c);
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      background: var(--accent);
+      border: 1px solid var(--accent-hover);
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      color: #09090b;
-      box-shadow: 0 0 20px rgba(249, 115, 22, 0.25);
+      color: var(--accent-on);
       flex-shrink: 0;
     }
 
-    /* Boot Splash */
+    /* Skeleton Loader */
+    .skeleton-block {
+      background: linear-gradient(90deg, var(--skeleton-from) 25%, var(--skeleton-to) 50%, var(--skeleton-from) 75%);
+      background-size: 200% 100%;
+      animation: skeletonShimmer 1.4s ease-in-out infinite;
+      border-radius: var(--radius-sm);
+    }
+    @keyframes skeletonShimmer {
+      0% { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
     .boot-screen {
-      min-height: 100vh;
+      min-height: 100dvh;
+      background: var(--bg-base);
+    }
+    .boot-topbar {
+      height: 64px;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-surface);
+    }
+    .boot-topbar-inner {
+      max-width: 1280px;
+      height: 100%;
+      margin: 0 auto;
+      padding: 0 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* Split-Screen Auth View */
+    .auth-wrapper {
+      min-height: 100dvh;
       display: flex;
       flex-direction: column;
-      align-items: center;
       justify-content: center;
-      gap: 14px;
-      color: var(--text-secondary);
+      padding: 20px 24px;
+      background: radial-gradient(circle at top left, rgba(249, 115, 22, 0.08), transparent 48%);
     }
-    .spinner {
-      width: 24px;
-      height: 24px;
-      border: 2px solid var(--border-strong);
-      border-top-color: var(--accent);
-      border-radius: 50%;
-      animation: spin 0.7s linear infinite;
+    .auth-shell {
+      width: 100%;
+      max-width: 1040px;
+      margin: 0 auto;
     }
-    @keyframes spin { to { transform: rotate(360deg); } }
-
-    /* Auth Screen */
-    .auth-wrapper {
-      min-height: 100vh;
+    .auth-topbar {
       display: flex;
       align-items: center;
-      justify-content: center;
-      padding: 24px;
-      background: radial-gradient(circle at top center, rgba(249, 115, 22, 0.08), transparent 55%);
+      justify-content: space-between;
+      margin-bottom: 20px;
+    }
+    .auth-split {
+      display: grid;
+      grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+      gap: 36px;
+      align-items: center;
+    }
+    .auth-intro {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .auth-headline {
+      margin: 0;
+      font-size: clamp(26px, 3vw, 34px);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.15;
+      color: var(--text-primary);
+    }
+    .auth-subtext {
+      margin: 0;
+      font-size: 15px;
+      line-height: 1.55;
+      color: var(--text-secondary);
+      max-width: 48ch;
+    }
+    .auth-arch-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 4px;
+    }
+    .auth-arch-item {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+    }
+    .auth-arch-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-primary);
+      margin: 0 0 3px;
+    }
+    .auth-arch-desc {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin: 0;
+      line-height: 1.45;
     }
     .auth-card {
       width: 100%;
-      max-width: 420px;
       background: var(--bg-surface);
       border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 28px;
+      border-radius: 12px;
+      padding: 24px;
       box-shadow: var(--shadow-lg);
     }
-    .auth-header {
-      text-align: center;
-      margin-bottom: 22px;
-    }
-    .auth-header .brand {
-      justify-content: center;
-      font-size: 20px;
-      margin-bottom: 8px;
+    .auth-card-title {
+      margin: 0 0 4px;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
     }
     .auth-subtitle {
       color: var(--text-secondary);
       font-size: 13px;
-      margin: 0;
+      margin: 0 0 16px;
     }
     .auth-tabs {
       display: grid;
@@ -356,22 +543,23 @@
       background: var(--bg-base);
       border: 1px solid var(--border);
       border-radius: var(--radius-sm);
-      margin-bottom: 18px;
+      margin-bottom: 16px;
     }
     .auth-tab {
       padding: 7px 12px;
       border-radius: 4px;
-      border: none;
+      border: 1px solid transparent;
       background: transparent;
       color: var(--text-secondary);
       font-weight: 500;
       cursor: pointer;
-      transition: all 0.15s ease;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
     }
     .auth-tab.active {
       background: var(--bg-elevated);
       color: var(--text-primary);
-      box-shadow: 0 1px 3px rgba(0,0,0,0.4);
+      border-color: var(--border);
+      box-shadow: var(--shadow-sm);
     }
     .auth-tab:disabled {
       opacity: 0.4;
@@ -383,35 +571,42 @@
       position: sticky;
       top: 0;
       z-index: 30;
-      background: rgba(9, 9, 11, 0.88);
+      background: var(--topbar-bg);
       backdrop-filter: blur(12px);
       border-bottom: 1px solid var(--border);
     }
     .topbar-inner {
       max-width: 1280px;
       margin: 0 auto;
-      padding: 12px 20px;
+      padding: 0 20px;
+      height: 64px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 16px;
-      flex-wrap: wrap;
+      gap: 14px;
+      flex-wrap: nowrap;
     }
     .nav-tabs {
       display: flex;
       align-items: center;
       gap: 4px;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
+      min-width: 0;
     }
     .nav-tab {
-      padding: 7px 12px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
       border-radius: var(--radius-sm);
       border: 1px solid transparent;
       background: transparent;
       color: var(--text-secondary);
       font-weight: 500;
       cursor: pointer;
-      transition: all 0.15s ease;
+      white-space: nowrap;
+      flex-shrink: 0;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
     }
     .nav-tab:hover {
       color: var(--text-primary);
@@ -423,11 +618,27 @@
       border-color: var(--border);
       box-shadow: inset 0 -2px 0 var(--accent);
     }
+    .nav-count-chip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 18px;
+      height: 18px;
+      padding: 0 5px;
+      border-radius: 999px;
+      background: var(--red-soft);
+      color: var(--red-text);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
     .topbar-actions {
       display: flex;
       align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
+      gap: 8px;
+      flex-wrap: nowrap;
+      flex-shrink: 0;
     }
     .poll-pill {
       display: inline-flex;
@@ -440,20 +651,118 @@
       font-size: 12px;
       color: var(--text-secondary);
       cursor: pointer;
+      white-space: nowrap;
+      transition: border-color 0.15s ease, background 0.15s ease, transform 0.1s ease;
     }
     .poll-pill.on {
-      border-color: rgba(34, 197, 94, 0.35);
-      color: #86efac;
+      border-color: rgba(34, 197, 94, 0.38);
+      color: var(--green-text);
     }
     .poll-dot {
       width: 6px;
       height: 6px;
       border-radius: 50%;
       background: var(--text-muted);
+      flex-shrink: 0;
     }
     .poll-pill.on .poll-dot {
       background: var(--green);
-      box-shadow: 0 0 6px var(--green);
+      box-shadow: 0 0 0 2px var(--green-soft);
+    }
+
+    /* User Dropdown */
+    .user-menu-wrap {
+      position: relative;
+      flex-shrink: 0;
+    }
+    .user-menu-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 4px 9px 4px 5px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 500;
+      max-width: 190px;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+    }
+    .user-menu-btn:hover {
+      background: var(--bg-hover);
+      border-color: var(--border-strong);
+    }
+    .user-avatar-initials {
+      width: 22px;
+      height: 22px;
+      border-radius: 5px;
+      background: var(--accent-soft);
+      border: 1px solid rgba(249, 115, 22, 0.35);
+      color: var(--accent-text);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+    .user-menu-label {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      color: var(--text-secondary);
+    }
+    .user-dropdown {
+      position: absolute;
+      right: 0;
+      top: calc(100% + 6px);
+      width: 240px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow-lg);
+      padding: 6px;
+      z-index: 45;
+    }
+    .user-dropdown-header {
+      padding: 8px 10px 10px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 4px;
+    }
+    .user-dropdown-email {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-primary);
+      word-break: break-all;
+      margin-bottom: 6px;
+    }
+    .user-dropdown-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 10px;
+      border: none;
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: var(--text-primary);
+      font-size: 13px;
+      font-weight: 500;
+      text-align: left;
+      cursor: pointer;
+      transition: background 0.12s ease;
+    }
+    .user-dropdown-item:hover {
+      background: var(--bg-hover);
+    }
+    .user-dropdown-item.danger {
+      color: var(--red-text);
+    }
+    .user-dropdown-item.danger:hover {
+      background: var(--red-soft);
     }
 
     .container {
@@ -487,13 +796,13 @@
       display: grid;
       grid-template-columns: repeat(5, minmax(0, 1fr));
       gap: 12px;
-      margin-bottom: 22px;
+      margin-bottom: 18px;
     }
     .kpi-card {
       background: var(--bg-surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 16px;
+      padding: 15px 16px;
     }
     .kpi-label {
       font-size: 12px;
@@ -501,19 +810,79 @@
       margin-bottom: 6px;
     }
     .kpi-value {
-      font-size: 26px;
+      font-size: 25px;
       font-weight: 700;
       letter-spacing: -0.03em;
       font-variant-numeric: tabular-nums;
     }
-    .kpi-value.green { color: var(--green); }
-    .kpi-value.red { color: var(--red); }
-    .kpi-value.accent { color: var(--accent); }
+    .kpi-value.green { color: var(--green-text); }
+    .kpi-value.red { color: var(--red-text); }
+    .kpi-value.accent { color: var(--accent-text); }
+
+    /* Cockpit Toolbar & Filters */
+    .cockpit-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+      padding: 10px 12px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+    .cockpit-search {
+      flex: 1 1 220px;
+      min-width: 180px;
+      max-width: 320px;
+    }
+    .cockpit-filters {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .filter-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      padding: 3px;
+      background: var(--bg-base);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      flex-wrap: wrap;
+      max-width: 100%;
+    }
+    .filter-pill,
+    .view-btn {
+      padding: 4px 9px;
+      border-radius: 4px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease, transform 0.1s ease;
+    }
+    .filter-pill:hover,
+    .view-btn:hover {
+      color: var(--text-primary);
+      background: var(--bg-hover);
+    }
+    .filter-pill.active,
+    .view-btn.active {
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      border-color: var(--border-strong);
+    }
 
     /* Monitor Cards */
     .monitors-grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
       gap: 14px;
     }
     .monitor-card {
@@ -523,11 +892,13 @@
       padding: 16px;
       display: flex;
       flex-direction: column;
-      gap: 12px;
-      transition: border-color 0.15s ease;
+      gap: 11px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease, transform 0.1s ease;
     }
     .monitor-card:hover {
       border-color: var(--border-strong);
+      background: var(--bg-elevated);
     }
     .monitor-top {
       display: flex;
@@ -539,8 +910,14 @@
       min-width: 0;
       flex: 1;
     }
-    .monitor-name {
-      margin: 0 0 4px;
+    .monitor-name-btn {
+      display: block;
+      width: 100%;
+      padding: 0;
+      margin: 0 0 3px;
+      border: none;
+      background: transparent;
+      text-align: left;
       font-size: 15px;
       font-weight: 600;
       color: var(--text-primary);
@@ -548,9 +925,10 @@
       overflow: hidden;
       text-overflow: ellipsis;
       cursor: pointer;
+      transition: color 0.15s ease, transform 0.1s ease;
     }
-    .monitor-name:hover {
-      color: var(--accent);
+    .monitor-name-btn:hover {
+      color: var(--accent-text);
     }
     .monitor-target {
       font-family: var(--font-mono);
@@ -580,6 +958,7 @@
       display: flex;
       flex-direction: column;
       gap: 2px;
+      min-width: 0;
     }
     .metric-label {
       font-size: 11px;
@@ -589,22 +968,46 @@
       font-size: 13px;
       font-weight: 600;
       font-variant-numeric: tabular-nums;
+      white-space: nowrap;
     }
-    .sparkline-wrap {
-      width: 130px;
-      height: 32px;
+
+    /* Recent Check Mini-Bars */
+    .recent-bars {
+      display: flex;
+      align-items: flex-end;
+      gap: 2px;
+      height: 24px;
       flex-shrink: 0;
-      display: flex;
-      align-items: center;
-      justify-content: flex-end;
     }
-    .monitor-actions {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      flex-wrap: wrap;
-      padding-top: 4px;
-      border-top: 1px solid var(--border);
+    .recent-bar {
+      width: 4px;
+      height: 18px;
+      border-radius: 1.5px;
+      background: var(--bar-empty);
+      transition: transform 0.1s ease, opacity 0.1s ease;
+    }
+    .recent-bar.up {
+      background: var(--green);
+      height: 22px;
+      cursor: crosshair;
+    }
+    .recent-bar.down {
+      background: var(--red);
+      height: 22px;
+      cursor: crosshair;
+    }
+    .recent-bar.up:hover,
+    .recent-bar.down:hover {
+      transform: scaleY(1.15);
+    }
+
+    /* Compact Table View */
+    .monitor-table-row {
+      cursor: pointer;
+      transition: background 0.12s ease;
+    }
+    .monitor-table-row:hover {
+      background: var(--bg-hover);
     }
 
     /* Generic Cards / Lists */
@@ -650,7 +1053,7 @@
       border-radius: var(--radius-sm);
       font-family: var(--font-mono);
       font-size: 12px;
-      color: #fdba74;
+      color: var(--code-text);
       overflow-x: auto;
     }
     .code-box code {
@@ -664,7 +1067,7 @@
       position: fixed;
       inset: 0;
       z-index: 60;
-      background: rgba(0, 0, 0, 0.72);
+      background: var(--backdrop-bg);
       backdrop-filter: blur(4px);
       display: flex;
       align-items: center;
@@ -674,7 +1077,7 @@
     .modal {
       width: 100%;
       max-width: 620px;
-      max-height: 90vh;
+      max-height: 90dvh;
       overflow-y: auto;
       background: var(--bg-surface);
       border: 1px solid var(--border-strong);
@@ -686,6 +1089,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
+      gap: 10px;
       margin-bottom: 16px;
       padding-bottom: 12px;
       border-bottom: 1px solid var(--border);
@@ -709,7 +1113,7 @@
       position: fixed;
       inset: 0;
       z-index: 50;
-      background: rgba(0, 0, 0, 0.65);
+      background: var(--backdrop-bg);
       backdrop-filter: blur(3px);
       display: flex;
       justify-content: flex-end;
@@ -731,10 +1135,44 @@
     }
     .drawer-section h4 {
       margin: 0 0 10px;
-      font-size: 13px;
+      font-size: 12px;
       text-transform: uppercase;
       letter-spacing: 0.05em;
       color: var(--text-secondary);
+    }
+
+    /* Latency Chart */
+    .latency-stats-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-bottom: 8px;
+      font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+    .latency-stat-chips {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .latency-stat-chip strong {
+      color: var(--text-primary);
+    }
+    .js-latency-point {
+      cursor: crosshair;
+      outline: none;
+    }
+    .js-latency-point .latency-dot {
+      transition: r 0.1s ease;
+    }
+    .js-latency-point:hover .latency-dot,
+    .js-latency-point:focus-visible .latency-dot {
+      r: 5.5;
     }
 
     /* 90-day Uptime Bars */
@@ -763,7 +1201,7 @@
     .bar-up { background: var(--green); }
     .bar-degraded { background: var(--amber); }
     .bar-down { background: var(--red); }
-    .bar-no_data { background: #27272f; }
+    .bar-no_data { background: var(--bar-empty); }
 
     .uptime-legend {
       display: flex;
@@ -777,13 +1215,14 @@
       position: fixed;
       z-index: 100;
       pointer-events: none;
-      background: #09090b;
+      background: var(--tooltip-bg);
       border: 1px solid var(--border-strong);
       border-radius: 6px;
       padding: 7px 10px;
       font-size: 12px;
+      font-family: var(--font-mono);
       color: var(--text-primary);
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.7);
+      box-shadow: var(--shadow-lg);
       white-space: nowrap;
     }
 
@@ -800,7 +1239,7 @@
       font-size: 12px;
     }
     th, td {
-      padding: 8px 10px;
+      padding: 9px 10px;
       text-align: left;
       border-bottom: 1px solid var(--border);
     }
@@ -815,6 +1254,7 @@
     }
     .mono {
       font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
     }
 
     /* Diff Viewer */
@@ -822,7 +1262,7 @@
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 10px;
-      margin-top: 8px;
+      margin-top: 10px;
     }
     .diff-pane {
       background: var(--bg-base);
@@ -838,13 +1278,13 @@
     }
     .diff-before {
       border-color: rgba(239, 68, 68, 0.35);
-      background: rgba(239, 68, 68, 0.05);
-      color: #fca5a5;
+      background: rgba(239, 68, 68, 0.06);
+      color: var(--diff-before-text);
     }
     .diff-after {
       border-color: rgba(34, 197, 94, 0.35);
-      background: rgba(34, 197, 94, 0.05);
-      color: #86efac;
+      background: rgba(34, 197, 94, 0.06);
+      color: var(--diff-after-text);
     }
     .diff-label {
       font-size: 11px;
@@ -885,6 +1325,7 @@
       border-radius: var(--radius-sm);
       padding: 10px 14px;
       font-size: 13px;
+      color: var(--text-primary);
       box-shadow: var(--shadow-lg);
       animation: slideIn 0.18s ease-out;
     }
@@ -895,58 +1336,212 @@
       to { opacity: 1; transform: translateY(0); }
     }
 
-    @media (max-width: 900px) {
-      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-      .diff-grid { grid-template-columns: 1fr; }
+    /* Responsive Collapse */
+    @media (max-width: 1023px) {
+      .topbar-inner {
+        height: auto;
+        flex-wrap: wrap;
+        padding: 10px 14px;
+        gap: 8px;
+      }
+      .nav-tabs {
+        order: 3;
+        width: 100%;
+        overflow-x: auto;
+        flex-wrap: nowrap;
+        scrollbar-width: none;
+        padding-bottom: 2px;
+      }
+      .nav-tabs::-webkit-scrollbar {
+        display: none;
+      }
     }
-    @media (max-width: 600px) {
-      .monitors-grid, .list-grid { grid-template-columns: 1fr; }
-      .form-row, .form-row-3 { grid-template-columns: 1fr; }
-      .topbar-inner { padding: 10px 14px; }
-      .container { padding: 16px 14px 48px; }
-      .drawer { padding: 16px; }
+
+    @media (max-width: 899px) {
+      .auth-split {
+        grid-template-columns: 1fr;
+        gap: 22px;
+      }
+      .kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .diff-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 767px) {
+      .topbar-actions {
+        gap: 6px;
+      }
+      .user-menu-label {
+        display: none;
+      }
+      .poll-pill,
+      #manual-refresh-btn,
+      #theme-toggle-btn,
+      .user-menu-btn,
+      .nav-tab {
+        min-height: 36px;
+      }
+      .cockpit-toolbar {
+        flex-direction: column;
+        align-items: stretch;
+      }
+      .cockpit-search {
+        max-width: none;
+        width: 100%;
+      }
+      .cockpit-filters {
+        width: 100%;
+      }
+      .monitors-grid,
+      .list-grid {
+        grid-template-columns: 1fr;
+      }
+      .form-row,
+      .form-row-3,
+      .auth-arch-grid {
+        grid-template-columns: 1fr;
+      }
+      .container {
+        padding: 16px 14px 48px;
+      }
+      .drawer {
+        padding: 16px;
+      }
+      .auth-wrapper {
+        padding: 16px 14px;
+      }
+    }
+
+    @media (max-width: 479px) {
+      .poll-pill {
+        padding: 5px 8px;
+      }
+      #manual-refresh-btn {
+        padding: 5px 8px;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation: none !important;
+        transition: none !important;
+      }
+      .btn:active:not(:disabled),
+      .nav-tab:active,
+      .filter-pill:active,
+      .view-btn:active,
+      .auth-tab:active,
+      .poll-pill:active,
+      .monitor-name-btn:active {
+        transform: none !important;
+      }
     }
   </style>
 </head>
 <body>
-  <!-- Boot Screen -->
-  <div id="boot-screen" class="boot-screen">
-    <div class="spinner"></div>
-    <div id="boot-label">Loading {{APP_NAME}}...</div>
+  <!-- Boot Skeleton Screen -->
+  <div id="boot-screen" class="boot-screen" aria-busy="true" aria-live="polite">
+    <span id="boot-label" class="sr-only">Loading {{APP_NAME}}...</span>
+    <div class="boot-topbar">
+      <div class="boot-topbar-inner">
+        <div class="skeleton-block" style="width: 132px; height: 28px;"></div>
+        <div style="display: flex; gap: 8px;">
+          <div class="skeleton-block" style="width: 78px; height: 28px;"></div>
+          <div class="skeleton-block" style="width: 78px; height: 28px;"></div>
+          <div class="skeleton-block" style="width: 78px; height: 28px;"></div>
+        </div>
+        <div class="skeleton-block" style="width: 160px; height: 30px;"></div>
+      </div>
+    </div>
+    <div class="container">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px;">
+        <div>
+          <div class="skeleton-block" style="width: 130px; height: 24px; margin-bottom: 8px;"></div>
+          <div class="skeleton-block" style="width: 280px; height: 14px;"></div>
+        </div>
+        <div class="skeleton-block" style="width: 120px; height: 36px;"></div>
+      </div>
+      <div class="kpi-grid">
+        <div class="kpi-card"><div class="skeleton-block" style="width: 65%; height: 12px; margin-bottom: 10px;"></div><div class="skeleton-block" style="width: 45%; height: 28px;"></div></div>
+        <div class="kpi-card"><div class="skeleton-block" style="width: 65%; height: 12px; margin-bottom: 10px;"></div><div class="skeleton-block" style="width: 45%; height: 28px;"></div></div>
+        <div class="kpi-card"><div class="skeleton-block" style="width: 65%; height: 12px; margin-bottom: 10px;"></div><div class="skeleton-block" style="width: 45%; height: 28px;"></div></div>
+        <div class="kpi-card"><div class="skeleton-block" style="width: 65%; height: 12px; margin-bottom: 10px;"></div><div class="skeleton-block" style="width: 55%; height: 28px;"></div></div>
+        <div class="kpi-card"><div class="skeleton-block" style="width: 65%; height: 12px; margin-bottom: 10px;"></div><div class="skeleton-block" style="width: 40%; height: 28px;"></div></div>
+      </div>
+      <div class="monitors-grid">
+        <div class="panel-card" style="margin-bottom: 0; height: 164px;"><div class="skeleton-block" style="width: 52%; height: 18px; margin-bottom: 10px;"></div><div class="skeleton-block" style="width: 80%; height: 12px; margin-bottom: 18px;"></div><div class="skeleton-block" style="width: 100%; height: 48px;"></div></div>
+        <div class="panel-card" style="margin-bottom: 0; height: 164px;"><div class="skeleton-block" style="width: 48%; height: 18px; margin-bottom: 10px;"></div><div class="skeleton-block" style="width: 75%; height: 12px; margin-bottom: 18px;"></div><div class="skeleton-block" style="width: 100%; height: 48px;"></div></div>
+        <div class="panel-card" style="margin-bottom: 0; height: 164px;"><div class="skeleton-block" style="width: 56%; height: 18px; margin-bottom: 10px;"></div><div class="skeleton-block" style="width: 70%; height: 12px; margin-bottom: 18px;"></div><div class="skeleton-block" style="width: 100%; height: 48px;"></div></div>
+      </div>
+    </div>
   </div>
 
-  <!-- Auth View -->
+  <!-- Auth View (Split-Screen) -->
   <div id="auth-view" class="auth-wrapper hidden">
-    <div class="auth-card">
-      <div class="auth-header">
+    <div class="auth-shell">
+      <div class="auth-topbar">
         <div class="brand">
           <span class="brand-icon" aria-hidden="true">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
           </span>
           <span class="js-app-name">{{APP_NAME}}</span>
         </div>
-        <p class="auth-subtitle">Uptime, SSL &amp; Web-Change Monitoring</p>
+        <button type="button" id="auth-theme-toggle-btn" class="btn btn-icon js-theme-toggle" aria-label="Toggle theme" title="Toggle theme"></button>
       </div>
 
-      <div id="auth-tabs" class="auth-tabs">
-        <button type="button" id="tab-login" class="auth-tab active">Sign In</button>
-        <button type="button" id="tab-register" class="auth-tab">Create Account</button>
+      <div class="auth-split">
+        <div class="auth-intro">
+          <h1 class="auth-headline">Self-hosted uptime, TLS, and web-change monitoring.</h1>
+          <p class="auth-subtext">Track HTTP availability, certificate expiry, CSS selector diffs, and cron heartbeats from one process.</p>
+
+          <div class="auth-arch-grid">
+            <div class="auth-arch-item">
+              <h2 class="auth-arch-title">Single Rust Binary</h2>
+              <p class="auth-arch-desc">Axum and Tokio async runtime with minimal memory footprint.</p>
+            </div>
+            <div class="auth-arch-item">
+              <h2 class="auth-arch-title">SQLite WAL Storage</h2>
+              <p class="auth-arch-desc">Concurrent reads and writes with 90-day hourly rollups.</p>
+            </div>
+            <div class="auth-arch-item">
+              <h2 class="auth-arch-title">SSRF &amp; TLS Guarded</h2>
+              <p class="auth-arch-desc">DNS pinning, private-IP blocking, and X.509 expiry checks.</p>
+            </div>
+            <div class="auth-arch-item">
+              <h2 class="auth-arch-title">Zero-Build Assets</h2>
+              <p class="auth-arch-desc">Embedded HTML, CSS, and JS served directly from memory.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="auth-card">
+          <h2 class="auth-card-title">Workspace Access</h2>
+          <p class="auth-subtitle">Sign in or create an account to manage your monitors.</p>
+
+          <div id="auth-tabs" class="auth-tabs">
+            <button type="button" id="tab-login" class="auth-tab active">Sign In</button>
+            <button type="button" id="tab-register" class="auth-tab">Create Account</button>
+          </div>
+
+          <div id="auth-error" class="alert alert-error hidden"></div>
+          <div id="auth-closed-note" class="alert alert-info hidden">Public registration is currently disabled by the administrator.</div>
+
+          <form id="auth-form">
+            <div class="form-group">
+              <label for="auth-email">Email Address</label>
+              <input id="auth-email" type="email" class="input" placeholder="you@company.com" required autocomplete="email" />
+            </div>
+            <div class="form-group">
+              <label for="auth-password">Password</label>
+              <input id="auth-password" type="password" class="input" placeholder="Minimum 8 characters" required minlength="8" autocomplete="current-password" />
+            </div>
+            <button type="submit" id="auth-submit" class="btn btn-primary" style="width: 100%; margin-top: 6px;">Sign In</button>
+          </form>
+        </div>
       </div>
-
-      <div id="auth-error" class="alert alert-error hidden"></div>
-      <div id="auth-closed-note" class="alert alert-info hidden">Public registration is currently disabled by the administrator.</div>
-
-      <form id="auth-form">
-        <div class="form-group">
-          <label for="auth-email">Email Address</label>
-          <input id="auth-email" type="email" class="input" placeholder="you@company.com" required autocomplete="email" />
-        </div>
-        <div class="form-group">
-          <label for="auth-password">Password</label>
-          <input id="auth-password" type="password" class="input" placeholder="Minimum 8 characters" required minlength="8" autocomplete="current-password" />
-        </div>
-        <button type="submit" id="auth-submit" class="btn btn-primary" style="width: 100%; margin-top: 6px;">Sign In</button>
-      </form>
     </div>
   </div>
 
@@ -963,9 +1558,12 @@
 
         <nav class="nav-tabs" aria-label="Main navigation">
           <button type="button" class="nav-tab active" data-tab="monitors">Monitors</button>
+          <button type="button" class="nav-tab" data-tab="incidents">
+            <span>Incidents</span>
+            <span id="nav-incidents-badge" class="nav-count-chip hidden">0</span>
+          </button>
           <button type="button" class="nav-tab" data-tab="channels">Channels</button>
           <button type="button" class="nav-tab" data-tab="status-pages">Status Pages</button>
-          <button type="button" class="nav-tab" data-tab="settings">Settings</button>
           <button type="button" id="nav-tab-admin" class="nav-tab hidden" data-tab="admin">Admin</button>
         </nav>
 
@@ -975,8 +1573,23 @@
             <span id="auto-refresh-label">Auto 15s</span>
           </button>
           <button type="button" id="manual-refresh-btn" class="btn btn-sm">Refresh</button>
-          <span id="topbar-user-email" class="help-text" style="font-size: 12px;"></span>
-          <button type="button" id="logout-btn" class="btn btn-sm">Logout</button>
+          <button type="button" id="theme-toggle-btn" class="btn btn-icon js-theme-toggle" aria-label="Toggle theme" title="Toggle theme"></button>
+
+          <div class="user-menu-wrap" id="user-menu-wrap">
+            <button type="button" id="user-menu-btn" class="user-menu-btn" aria-haspopup="menu" aria-expanded="false">
+              <span id="user-avatar-initials" class="user-avatar-initials">U</span>
+              <span id="user-menu-label" class="user-menu-label">Account</span>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+            </button>
+            <div id="user-menu-dropdown" class="user-dropdown hidden" role="menu" aria-labelledby="user-menu-btn">
+              <div class="user-dropdown-header">
+                <div id="topbar-user-email" class="user-dropdown-email"></div>
+                <span id="topbar-user-plan" class="badge badge-accent">FREE</span>
+              </div>
+              <button type="button" id="menu-settings-btn" class="user-dropdown-item" role="menuitem">Settings</button>
+              <button type="button" id="logout-btn" class="user-dropdown-item danger" role="menuitem">Logout</button>
+            </div>
+          </div>
         </div>
       </div>
     </header>
@@ -987,7 +1600,7 @@
         <div class="section-header">
           <div>
             <h1 class="section-title">Monitors</h1>
-            <p class="section-subtitle">Real-time HTTP uptime, SSL certificates, CSS web-change snapshots &amp; cron heartbeats.</p>
+            <p class="section-subtitle">Real-time HTTP uptime, SSL certificates, CSS web-change snapshots, and cron heartbeats.</p>
           </div>
           <button type="button" id="btn-new-monitor" class="btn btn-primary">+ New Monitor</button>
         </div>
@@ -996,11 +1609,62 @@
           <div class="kpi-card"><div class="kpi-label">Total Monitors</div><div id="kpi-total" class="kpi-value">0</div></div>
           <div class="kpi-card"><div class="kpi-label">Operational (Up)</div><div id="kpi-up" class="kpi-value green">0</div></div>
           <div class="kpi-card"><div class="kpi-label">Down</div><div id="kpi-down" class="kpi-value red">0</div></div>
-          <div class="kpi-card"><div class="kpi-label">Avg Latency</div><div id="kpi-latency" class="kpi-value accent">—</div></div>
+          <div class="kpi-card"><div class="kpi-label">Avg Latency</div><div id="kpi-latency" class="kpi-value accent">-</div></div>
           <div class="kpi-card"><div class="kpi-label">Active Incidents</div><div id="kpi-incidents" class="kpi-value">0</div></div>
         </div>
 
+        <div id="monitors-toolbar" class="cockpit-toolbar">
+          <input id="monitors-search" type="search" class="input cockpit-search" placeholder="Search monitors by name, URL, or selector..." aria-label="Search monitors" />
+          <div class="cockpit-filters">
+            <div id="filter-status-group" class="filter-group" role="group" aria-label="Filter by status">
+              <button type="button" class="filter-pill active" data-status="all">All</button>
+              <button type="button" class="filter-pill" data-status="up">Up</button>
+              <button type="button" class="filter-pill" data-status="down">Down</button>
+              <button type="button" class="filter-pill" data-status="paused">Paused</button>
+            </div>
+            <div id="filter-type-group" class="filter-group" role="group" aria-label="Filter by type">
+              <button type="button" class="filter-pill active" data-type="all">All Types</button>
+              <button type="button" class="filter-pill" data-type="http">HTTP</button>
+              <button type="button" class="filter-pill" data-type="web_change">Web-Change</button>
+              <button type="button" class="filter-pill" data-type="heartbeat">Heartbeat</button>
+            </div>
+            <div id="view-mode-toggle" class="filter-group" role="group" aria-label="View mode">
+              <button type="button" class="view-btn active" data-view="cards" aria-pressed="true">Cards</button>
+              <button type="button" class="view-btn" data-view="table" aria-pressed="false">Table</button>
+            </div>
+          </div>
+        </div>
+
         <div id="monitors-container"></div>
+      </section>
+
+      <!-- Incidents Tab -->
+      <section id="panel-incidents" class="hidden">
+        <div class="section-header">
+          <div>
+            <h1 class="section-title">Incidents</h1>
+            <p class="section-subtitle">Downtime alerts, SSL expiry warnings, and web-change content diffs across your monitors.</p>
+          </div>
+          <button type="button" id="btn-incidents-refresh" class="btn btn-sm">Refresh Incidents</button>
+        </div>
+
+        <div id="incidents-toolbar" class="cockpit-toolbar">
+          <div class="cockpit-filters">
+            <div id="inc-filter-status" class="filter-group" role="group" aria-label="Filter incidents by status">
+              <button type="button" class="filter-pill active" data-status="all">All</button>
+              <button type="button" class="filter-pill" data-status="open">Open</button>
+              <button type="button" class="filter-pill" data-status="resolved">Resolved</button>
+            </div>
+            <div id="inc-filter-kind" class="filter-group" role="group" aria-label="Filter incidents by kind">
+              <button type="button" class="filter-pill active" data-kind="all">All Kinds</button>
+              <button type="button" class="filter-pill" data-kind="downtime">Downtime</button>
+              <button type="button" class="filter-pill" data-kind="ssl_expiry">SSL Expiry</button>
+              <button type="button" class="filter-pill" data-kind="content_change">Web-Change</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="incidents-container"></div>
       </section>
 
       <!-- Channels Tab -->
@@ -1041,7 +1705,7 @@
             <h3 style="margin: 0 0 14px; font-size: 16px;">Account &amp; Plan Quotas</h3>
             <div class="form-group">
               <label>Email</label>
-              <div id="settings-email" class="mono" style="font-size: 13px;">—</div>
+              <div id="settings-email" class="mono" style="font-size: 13px;">-</div>
             </div>
             <div class="form-group">
               <label>Plan Tier</label>
@@ -1053,15 +1717,15 @@
             <div class="form-row-3" style="margin-top: 12px;">
               <div>
                 <div class="metric-label">Max Monitors</div>
-                <div id="quota-max-monitors" class="metric-val">—</div>
+                <div id="quota-max-monitors" class="metric-val">-</div>
               </div>
               <div>
                 <div class="metric-label">Min Interval</div>
-                <div id="quota-min-interval" class="metric-val">—</div>
+                <div id="quota-min-interval" class="metric-val">-</div>
               </div>
               <div>
                 <div class="metric-label">Raw Retention</div>
-                <div id="quota-retention" class="metric-val">—</div>
+                <div id="quota-retention" class="metric-val">-</div>
               </div>
             </div>
           </div>
@@ -1079,7 +1743,7 @@
 
             <div id="new-api-key-box" class="hidden" style="margin-top: 16px;">
               <div class="alert alert-info" style="margin-bottom: 8px;">
-                Copy this API key now — it will never be shown in full again.
+                Copy this API key now. It will never be shown in full again.
               </div>
               <div class="code-box">
                 <code id="new-api-key-value"></code>
@@ -1094,11 +1758,11 @@
       <section id="panel-admin" class="hidden">
         <div class="section-header">
           <div>
-            <h1 class="section-title">Admin — User Management</h1>
+            <h1 class="section-title">Admin: User Management</h1>
             <p class="section-subtitle">Manage user plan tiers (Free / Pro), admin privileges, and account lock state.</p>
           </div>
           <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-            <input id="admin-search" type="search" class="input" placeholder="Filter by email..." style="width: 220px;" />
+            <input id="admin-search" type="search" class="input" placeholder="Filter by email..." style="width: 220px;" aria-label="Filter users by email" />
             <button type="button" id="btn-admin-refresh" class="btn btn-sm">Refresh Users</button>
           </div>
         </div>
@@ -1333,11 +1997,11 @@
         <div class="form-row">
           <div class="form-group">
             <label for="sp-title">Page Title</label>
-            <input id="sp-title" class="input" required placeholder="Acme Service Status" />
+            <input id="sp-title" class="input" required placeholder="Core API Status" />
           </div>
           <div class="form-group">
             <label for="sp-slug">URL Slug</label>
-            <input id="sp-slug" class="input mono" required placeholder="acme-status" pattern="[a-z0-9][a-z0-9\-]{0,62}[a-z0-9]" />
+            <input id="sp-slug" class="input mono" required placeholder="core-api-status" pattern="[a-z0-9][a-z0-9\-]{0,62}[a-z0-9]" />
             <span class="help-text">Lowercase letters, numbers &amp; hyphens</span>
           </div>
         </div>
@@ -1380,9 +2044,9 @@
   <div id="detail-drawer-backdrop" class="drawer-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
     <div class="drawer">
       <div class="modal-header">
-        <div>
+        <div style="min-width: 0;">
           <h2 id="drawer-title" class="modal-title">Monitor Details</h2>
-          <div id="drawer-subtitle" class="help-text mono" style="margin-top: 2px;"></div>
+          <div id="drawer-subtitle" class="help-text mono" style="margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;"></div>
         </div>
         <button type="button" id="drawer-close" class="btn btn-sm">Close</button>
       </div>
@@ -1398,6 +2062,18 @@
     (() => {
       'use strict';
 
+      const THEME_KEY = 'pulserust_theme';
+      const VIEW_KEY = 'pulserust_monitors_view';
+
+      function readSavedViewMode() {
+        try {
+          const v = localStorage.getItem(VIEW_KEY);
+          return (v === 'table' || v === 'cards') ? v : 'cards';
+        } catch (_) {
+          return 'cards';
+        }
+      }
+
       const state = {
         config: { app_name: 'PulseRust', app_url: window.location.origin, allow_registration: true },
         user: null,
@@ -1406,6 +2082,16 @@
         activeTab: 'monitors',
         monitors: [],
         summary: { total: 0, up: 0, down: 0, paused: 0, pending: 0, avg_latency_ms: null, active_incidents: 0 },
+        monitorSearch: '',
+        monitorStatusFilter: 'all',
+        monitorTypeFilter: 'all',
+        monitorsViewMode: readSavedViewMode(),
+        incidents: [],
+        incidentStatusFilter: 'all',
+        incidentKindFilter: 'all',
+        incidentsReqSeq: 0,
+        incidentsLoading: false,
+        incidentsError: null,
         channels: [],
         statusPages: [],
         adminUsers: [],
@@ -1418,6 +2104,37 @@
 
       const $ = (id) => document.getElementById(id);
 
+      // --- Theme Management ---
+      function getTheme() {
+        return document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+      }
+
+      function renderThemeIcons() {
+        const current = getTheme();
+        const nextLabel = current === 'dark' ? 'Switch to light mode' : 'Switch to dark mode';
+        const sunSvg = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>';
+        const moonSvg = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>';
+        document.querySelectorAll('.js-theme-toggle').forEach((btn) => {
+          btn.innerHTML = current === 'dark' ? sunSvg : moonSvg;
+          btn.setAttribute('aria-label', nextLabel);
+          btn.setAttribute('title', nextLabel);
+        });
+      }
+
+      function setTheme(theme) {
+        const normalized = theme === 'light' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', normalized);
+        try {
+          localStorage.setItem(THEME_KEY, normalized);
+        } catch (_) {}
+        renderThemeIcons();
+      }
+
+      function toggleTheme() {
+        setTheme(getTheme() === 'dark' ? 'light' : 'dark');
+      }
+
+      // --- Utilities ---
       function escapeHtml(value) {
         if (value === null || value === undefined) return '';
         return String(value)
@@ -1432,17 +2149,6 @@
         return typeof color === 'string' && /^#[0-9a-fA-F]{6}$/.test(color.trim())
           ? color.trim()
           : fallback;
-      }
-
-      function sanitizeUrl(url) {
-        if (typeof url !== 'string') return '#';
-        try {
-          const parsed = new URL(url, window.location.origin);
-          if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
-            return parsed.href;
-          }
-        } catch (_) {}
-        return '#';
       }
 
       function formatRelativeTime(iso) {
@@ -1461,7 +2167,7 @@
       }
 
       function formatDateTime(iso) {
-        if (!iso) return '—';
+        if (!iso) return '-';
         const d = new Date(iso);
         if (Number.isNaN(d.getTime())) return String(iso);
         return d.toLocaleString(undefined, {
@@ -1530,12 +2236,38 @@
 
       function applyBranding() {
         const appName = state.config.app_name || 'PulseRust';
-        document.title = appName + ' — Uptime, SSL & Web-Change Monitoring';
+        document.title = appName + ' - Uptime, SSL & Web-Change Monitoring';
         document.querySelectorAll('.js-app-name').forEach((el) => {
           el.textContent = appName;
         });
       }
 
+      // --- User Dropdown ---
+      function closeUserMenu() {
+        const dropdown = $('user-menu-dropdown');
+        const btn = $('user-menu-btn');
+        if (dropdown) dropdown.classList.add('hidden');
+        if (btn) btn.setAttribute('aria-expanded', 'false');
+      }
+
+      function toggleUserMenu() {
+        const dropdown = $('user-menu-dropdown');
+        const btn = $('user-menu-btn');
+        const isHidden = dropdown.classList.toggle('hidden');
+        btn.setAttribute('aria-expanded', isHidden ? 'false' : 'true');
+      }
+
+      function updateUserHeader() {
+        const email = (state.user && state.user.email) ? state.user.email : '';
+        const plan = (state.user && state.user.plan ? state.user.plan : 'free').toUpperCase();
+        const initials = email ? email.slice(0, 2).toUpperCase() : 'U';
+        $('user-avatar-initials').textContent = initials;
+        $('user-menu-label').textContent = email || 'Account';
+        $('topbar-user-email').textContent = email || '-';
+        $('topbar-user-plan').textContent = plan;
+      }
+
+      // --- Auth View ---
       function setAuthMode(mode) {
         if (mode === 'register' && state.config.allow_registration === false) {
           mode = 'login';
@@ -1550,6 +2282,7 @@
 
       function showAuthView() {
         stopPolling();
+        closeUserMenu();
         $('boot-screen').classList.add('hidden');
         $('app-view').classList.add('hidden');
         $('auth-view').classList.remove('hidden');
@@ -1566,9 +2299,11 @@
         $('boot-screen').classList.add('hidden');
         $('auth-view').classList.add('hidden');
         $('app-view').classList.remove('hidden');
-        $('topbar-user-email').textContent = state.user ? state.user.email : '';
+        updateUserHeader();
         $('nav-tab-admin').classList.toggle('hidden', !(state.user && state.user.is_admin));
         renderSettings();
+        syncMonitorFilterUi();
+        syncIncidentFilterUi();
         switchTab(state.activeTab);
         startPolling();
       }
@@ -1601,20 +2336,27 @@
 
       function switchTab(tab) {
         const isAdmin = Boolean(state.user && state.user.is_admin);
-        const targetTab = (tab === 'admin' && !isAdmin) ? 'monitors' : tab;
+        const validTabs = ['monitors', 'incidents', 'channels', 'status-pages', 'settings', 'admin'];
+        let targetTab = validTabs.includes(tab) ? tab : 'monitors';
+        if (targetTab === 'admin' && !isAdmin) targetTab = 'monitors';
+
         state.activeTab = targetTab;
         document.querySelectorAll('.nav-tab').forEach((btn) => {
           btn.classList.toggle('active', btn.dataset.tab === targetTab);
         });
-        ['monitors', 'channels', 'status-pages', 'settings', 'admin'].forEach((name) => {
-          $('panel-' + name).classList.toggle('hidden', name !== targetTab);
+        validTabs.forEach((name) => {
+          const panel = $('panel-' + name);
+          if (panel) panel.classList.toggle('hidden', name !== targetTab);
         });
-        if (targetTab === 'admin' && isAdmin) {
+        if (targetTab === 'incidents') {
+          loadIncidents().catch(() => null);
+        } else if (targetTab === 'admin' && isAdmin) {
           loadAdminUsers().catch((err) => toast(err.message || 'Failed to load users', 'error'));
         }
       }
 
       async function boot() {
+        renderThemeIcons();
         try {
           const cfg = await api('/api/public/config').catch(() => null);
           if (cfg && cfg.app_name) {
@@ -1622,11 +2364,7 @@
           }
           applyBranding();
 
-          const me = await api('/api/auth/me').catch((err) => {
-            if (err && err.status === 401) return null;
-            return null;
-          });
-
+          const me = await api('/api/auth/me').catch(() => null);
           if (me && me.user) {
             state.user = me.user;
             state.quotas = me.quotas;
@@ -1635,7 +2373,7 @@
           } else {
             showAuthView();
           }
-        } catch (err) {
+        } catch (_) {
           showAuthView();
         }
       }
@@ -1654,6 +2392,9 @@
         renderDashboard();
         renderChannels();
         renderStatusPages();
+        if (state.activeTab === 'incidents') {
+          await loadIncidents({ silent: true }).catch(() => null);
+        }
         if (state.user && state.user.is_admin && state.activeTab === 'admin') {
           await loadAdminUsers().catch(() => null);
         }
@@ -1662,6 +2403,7 @@
         }
       }
 
+      // --- Shared Formatters & Badges ---
       function statusPillHtml(status) {
         const s = ['up', 'down', 'paused', 'pending'].includes(status) ? status : 'pending';
         return '<span class="pill pill-' + s + '"><span class="pill-dot"></span>' + escapeHtml(s) + '</span>';
@@ -1673,37 +2415,10 @@
         return 'HTTP';
       }
 
-      function renderSparklineSvg(latencies, status) {
-        const vals = Array.isArray(latencies) ? latencies.filter((n) => typeof n === 'number' && n >= 0) : [];
-        if (vals.length === 0) {
-          return '<svg width="120" height="28" viewBox="0 0 120 28" aria-hidden="true"><line x1="2" y1="14" x2="118" y2="14" stroke="#27272f" stroke-width="1.5" stroke-dasharray="3 3"/></svg>';
-        }
-        const w = 120;
-        const h = 28;
-        const pad = 3;
-        const min = Math.min(...vals);
-        const max = Math.max(...vals);
-        const span = Math.max(max - min, 1);
-        const stroke = status === 'down' ? '#ef4444' : (status === 'paused' ? '#71717a' : '#f97316');
-
-        if (vals.length === 1) {
-          const y = h / 2;
-          return '<svg width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" aria-hidden="true">' +
-            '<line x1="4" y1="' + y + '" x2="' + (w - 4) + '" y2="' + y + '" stroke="' + stroke + '" stroke-width="1.8" stroke-linecap="round"/>' +
-            '<circle cx="' + (w / 2) + '" cy="' + y + '" r="2.5" fill="' + stroke + '"/></svg>';
-        }
-
-        const points = vals.map((v, idx) => {
-          const x = pad + (idx / (vals.length - 1)) * (w - pad * 2);
-          const y = (h - pad) - ((v - min) / span) * (h - pad * 2);
-          return x.toFixed(1) + ',' + y.toFixed(1);
-        });
-        const areaPoints = pad + ',' + (h - pad) + ' ' + points.join(' ') + ' ' + (w - pad) + ',' + (h - pad);
-
-        return '<svg width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" aria-hidden="true">' +
-          '<polygon points="' + areaPoints + '" fill="' + stroke + '" fill-opacity="0.14"/>' +
-          '<polyline points="' + points.join(' ') + '" fill="none" stroke="' + stroke + '" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>' +
-          '</svg>';
+      function incidentKindBadge(kind) {
+        if (kind === 'content_change') return '<span class="badge badge-ssl-warn">Web Change</span>';
+        if (kind === 'ssl_expiry') return '<span class="badge badge-ssl-warn">SSL Expiry</span>';
+        return '<span class="badge badge-ssl-crit">Downtime</span>';
       }
 
       function renderSslBadge(mon) {
@@ -1723,6 +2438,74 @@
         return 'curl -fsS -X POST ' + origin + '/api/heartbeat/' + token;
       }
 
+      function renderRecentCheckBars(recentChecks, recentLatencies) {
+        const maxSlots = 20;
+        let items = [];
+        if (Array.isArray(recentChecks) && recentChecks.length > 0) {
+          items = recentChecks.slice(-maxSlots);
+        } else if (Array.isArray(recentLatencies) && recentLatencies.length > 0) {
+          items = recentLatencies.slice(-maxSlots).map((ms) => ({
+            is_up: true,
+            latency_ms: ms,
+            checked_at: null,
+          }));
+        }
+
+        const emptyCount = Math.max(0, maxSlots - items.length);
+        let html = '<div class="recent-bars" aria-label="Recent check statuses">';
+        for (let i = 0; i < emptyCount; i++) {
+          html += '<span class="recent-bar" aria-hidden="true"></span>';
+        }
+        for (let i = 0; i < items.length; i++) {
+          const item = items[i];
+          const up = Boolean(item.is_up);
+          const cls = up ? 'up' : 'down';
+          const statusLabel = up ? 'UP' : 'DOWN';
+          const ms = (item.latency_ms !== null && item.latency_ms !== undefined) ? String(item.latency_ms) : '-';
+          const checkedAt = item.checked_at ? formatDateTime(item.checked_at) : 'Recent check';
+          html += '<span class="recent-bar ' + cls + ' js-recent-bar" data-status="' + statusLabel + '" data-ms="' + escapeHtml(ms) + '" data-time="' + escapeHtml(checkedAt) + '"></span>';
+        }
+        html += '</div>';
+        return html;
+      }
+
+      // --- Monitors Cockpit ---
+      function syncMonitorFilterUi() {
+        document.querySelectorAll('#filter-status-group .filter-pill').forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset.status === state.monitorStatusFilter);
+        });
+        document.querySelectorAll('#filter-type-group .filter-pill').forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset.type === state.monitorTypeFilter);
+        });
+        document.querySelectorAll('#view-mode-toggle .view-btn').forEach((btn) => {
+          const active = btn.dataset.view === state.monitorsViewMode;
+          btn.classList.toggle('active', active);
+          btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+        });
+      }
+
+      function getFilteredMonitors() {
+        const q = (state.monitorSearch || '').trim().toLowerCase();
+        return state.monitors.filter((mon) => {
+          if (state.monitorStatusFilter !== 'all' && mon.status !== state.monitorStatusFilter) {
+            return false;
+          }
+          if (state.monitorTypeFilter !== 'all' && mon.monitor_type !== state.monitorTypeFilter) {
+            return false;
+          }
+          if (q) {
+            const name = (mon.name || '').toLowerCase();
+            const url = (mon.url || '').toLowerCase();
+            const sel = (mon.css_selector || '').toLowerCase();
+            const hb = (mon.heartbeat_token || '').toLowerCase();
+            if (!name.includes(q) && !url.includes(q) && !sel.includes(q) && !hb.includes(q)) {
+              return false;
+            }
+          }
+          return true;
+        });
+      }
+
       function renderDashboard() {
         const s = state.summary || {};
         $('kpi-total').textContent = String(s.total ?? state.monitors.length);
@@ -1730,8 +2513,15 @@
         $('kpi-down').textContent = String(s.down ?? 0);
         $('kpi-latency').textContent = (s.avg_latency_ms !== null && s.avg_latency_ms !== undefined)
           ? (Math.round(s.avg_latency_ms) + ' ms')
-          : '—';
-        $('kpi-incidents').textContent = String(s.active_incidents ?? 0);
+          : '-';
+        const activeIncidents = Number(s.active_incidents ?? 0);
+        $('kpi-incidents').textContent = String(activeIncidents);
+
+        const navBadge = $('nav-incidents-badge');
+        if (navBadge) {
+          navBadge.textContent = String(activeIncidents);
+          navBadge.classList.toggle('hidden', activeIncidents <= 0);
+        }
 
         const container = $('monitors-container');
         if (state.monitors.length === 0) {
@@ -1744,20 +2534,74 @@
           return;
         }
 
-        container.innerHTML = '<div class="monitors-grid">' + state.monitors.map((mon) => {
+        const filtered = getFilteredMonitors();
+        if (filtered.length === 0) {
+          container.innerHTML =
+            '<div class="empty-state">' +
+              '<h3>No monitors match the current filters</h3>' +
+              '<p>Adjust your search query, status pill, or monitor type filter.</p>' +
+              '<button type="button" id="btn-clear-monitor-filters" class="btn btn-primary">Clear filters</button>' +
+            '</div>';
+          return;
+        }
+
+        if (state.monitorsViewMode === 'table') {
+          container.innerHTML =
+            '<div class="panel-card" style="padding: 0; overflow: hidden;">' +
+              '<div class="table-wrap" style="border: none; border-radius: 0;">' +
+                '<table>' +
+                  '<thead><tr>' +
+                    '<th>Name / Target</th>' +
+                    '<th>Type</th>' +
+                    '<th>Status</th>' +
+                    '<th>Recent Checks</th>' +
+                    '<th>Latency</th>' +
+                    '<th>SSL</th>' +
+                    '<th>Last Check</th>' +
+                  '</tr></thead>' +
+                  '<tbody>' +
+                    filtered.map((mon) => {
+                      const isHeartbeat = mon.monitor_type === 'heartbeat';
+                      const targetDisplay = isHeartbeat
+                        ? ('/api/heartbeat/' + (mon.heartbeat_token || '...'))
+                        : (mon.url || '-');
+                      const latencyText = (mon.last_latency_ms !== null && mon.last_latency_ms !== undefined)
+                        ? (mon.last_latency_ms + ' ms')
+                        : '-';
+                      const sslBadge = renderSslBadge(mon) || '<span class="help-text">-</span>';
+                      return '<tr class="monitor-table-row js-mon-card" data-monitor-id="' + escapeHtml(mon.id) + '">' +
+                        '<td style="max-width: 280px;">' +
+                          '<button type="button" class="monitor-name-btn js-mon-inspect" data-id="' + escapeHtml(mon.id) + '" title="' + escapeHtml(mon.name) + '">' + escapeHtml(mon.name) + '</button>' +
+                          '<div class="monitor-target" title="' + escapeHtml(targetDisplay) + '">' + escapeHtml(targetDisplay) + '</div>' +
+                        '</td>' +
+                        '<td><span class="badge badge-accent">' + escapeHtml(monitorTypeLabel(mon.monitor_type)) + '</span></td>' +
+                        '<td>' + statusPillHtml(mon.status) + '</td>' +
+                        '<td>' + renderRecentCheckBars(mon.recent_checks, mon.recent_latencies) + '</td>' +
+                        '<td class="mono">' + escapeHtml(latencyText) + '</td>' +
+                        '<td>' + sslBadge + '</td>' +
+                        '<td class="help-text">' + escapeHtml(formatRelativeTime(mon.last_checked_at)) + '</td>' +
+                      '</tr>';
+                    }).join('') +
+                  '</tbody>' +
+                '</table>' +
+              '</div>' +
+            '</div>';
+          return;
+        }
+
+        container.innerHTML = '<div class="monitors-grid">' + filtered.map((mon) => {
           const isHeartbeat = mon.monitor_type === 'heartbeat';
-          const isPaused = mon.status === 'paused';
           const targetDisplay = isHeartbeat
             ? ('/api/heartbeat/' + (mon.heartbeat_token || '...'))
-            : (mon.url || '—');
+            : (mon.url || '-');
           const latencyText = (mon.last_latency_ms !== null && mon.last_latency_ms !== undefined)
             ? (mon.last_latency_ms + ' ms')
-            : '—';
+            : '-';
 
-          return '<article class="monitor-card" data-monitor-id="' + escapeHtml(mon.id) + '">' +
+          return '<article class="monitor-card js-mon-card" data-monitor-id="' + escapeHtml(mon.id) + '">' +
             '<div class="monitor-top">' +
               '<div class="monitor-title-wrap">' +
-                '<h3 class="monitor-name js-mon-inspect" data-id="' + escapeHtml(mon.id) + '" title="' + escapeHtml(mon.name) + '">' + escapeHtml(mon.name) + '</h3>' +
+                '<button type="button" class="monitor-name-btn js-mon-inspect" data-id="' + escapeHtml(mon.id) + '" title="' + escapeHtml(mon.name) + '">' + escapeHtml(mon.name) + '</button>' +
                 '<div class="monitor-target" title="' + escapeHtml(targetDisplay) + '">' + escapeHtml(targetDisplay) + '</div>' +
               '</div>' +
               statusPillHtml(mon.status) +
@@ -1771,29 +2615,130 @@
             '<div class="monitor-metrics">' +
               '<div class="metric-col">' +
                 '<span class="metric-label">Latency</span>' +
-                '<span class="metric-val">' + escapeHtml(latencyText) + '</span>' +
+                '<span class="metric-val mono">' + escapeHtml(latencyText) + '</span>' +
               '</div>' +
               '<div class="metric-col">' +
                 '<span class="metric-label">Last Check</span>' +
                 '<span class="metric-val">' + escapeHtml(formatRelativeTime(mon.last_checked_at)) + '</span>' +
               '</div>' +
-              '<div class="sparkline-wrap">' + renderSparklineSvg(mon.recent_latencies, mon.status) + '</div>' +
+              renderRecentCheckBars(mon.recent_checks, mon.recent_latencies) +
             '</div>' +
             (isHeartbeat && mon.heartbeat_token
               ? '<div class="code-box"><code>' + escapeHtml(heartbeatCommand(mon.heartbeat_token)) + '</code>' +
                 '<button type="button" class="btn btn-sm js-copy-hb" data-token="' + escapeHtml(mon.heartbeat_token) + '">Copy</button></div>'
               : '') +
-            '<div class="monitor-actions">' +
-              (!isHeartbeat ? '<button type="button" class="btn btn-sm js-mon-run" data-id="' + escapeHtml(mon.id) + '">Run Now</button>' : '') +
-              '<button type="button" class="btn btn-sm js-mon-toggle" data-id="' + escapeHtml(mon.id) + '">' + (isPaused ? 'Resume' : 'Pause') + '</button>' +
-              '<button type="button" class="btn btn-sm js-mon-inspect" data-id="' + escapeHtml(mon.id) + '">Inspect</button>' +
-              '<button type="button" class="btn btn-sm js-mon-edit" data-id="' + escapeHtml(mon.id) + '">Edit</button>' +
-              '<button type="button" class="btn btn-sm btn-danger js-mon-delete" data-id="' + escapeHtml(mon.id) + '" style="margin-left:auto;">Delete</button>' +
-            '</div>' +
           '</article>';
         }).join('') + '</div>';
       }
 
+      // --- Incidents Tab ---
+      function syncIncidentFilterUi() {
+        document.querySelectorAll('#inc-filter-status .filter-pill').forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset.status === state.incidentStatusFilter);
+        });
+        document.querySelectorAll('#inc-filter-kind .filter-pill').forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset.kind === state.incidentKindFilter);
+        });
+      }
+
+      function renderIncidentsSkeleton() {
+        const container = $('incidents-container');
+        container.innerHTML = [1, 2, 3].map(() =>
+          '<div class="panel-card" style="margin-bottom: 12px;">' +
+            '<div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px;">' +
+              '<div class="skeleton-block" style="width: 44%; height: 18px;"></div>' +
+              '<div class="skeleton-block" style="width: 74px; height: 22px;"></div>' +
+            '</div>' +
+            '<div class="skeleton-block" style="width: 72%; height: 14px; margin-bottom: 8px;"></div>' +
+            '<div class="skeleton-block" style="width: 36%; height: 12px;"></div>' +
+          '</div>'
+        ).join('');
+      }
+
+      async function loadIncidents(opts = {}) {
+        const reqSeq = ++state.incidentsReqSeq;
+        state.incidentsError = null;
+        if (!opts.silent) {
+          state.incidentsLoading = true;
+          renderIncidentsSkeleton();
+        }
+        try {
+          const params = new URLSearchParams();
+          if (state.incidentStatusFilter && state.incidentStatusFilter !== 'all') {
+            params.set('status', state.incidentStatusFilter);
+          }
+          if (state.incidentKindFilter && state.incidentKindFilter !== 'all') {
+            params.set('kind', state.incidentKindFilter);
+          }
+          const qs = params.toString();
+          const res = await api('/api/incidents' + (qs ? '?' + qs : ''));
+          if (reqSeq !== state.incidentsReqSeq) return;
+          state.incidents = Array.isArray(res.incidents) ? res.incidents : [];
+          state.incidentsLoading = false;
+          renderIncidents();
+        } catch (err) {
+          if (reqSeq !== state.incidentsReqSeq) return;
+          state.incidentsLoading = false;
+          if (err && (err.status === 401 || err.status === 403)) {
+            state.user = null;
+            showAuthView();
+            return;
+          }
+          state.incidentsError = err.message || 'Failed to load incidents';
+          renderIncidents();
+        }
+      }
+
+      function renderIncidents() {
+        const container = $('incidents-container');
+        if (state.incidentsError) {
+          container.innerHTML =
+            '<div class="alert alert-error" style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">' +
+              '<span>' + escapeHtml(state.incidentsError) + '</span>' +
+              '<button type="button" id="btn-incidents-retry" class="btn btn-sm">Retry</button>' +
+            '</div>';
+          return;
+        }
+
+        if (state.incidents.length === 0) {
+          const hasFilter = state.incidentStatusFilter !== 'all' || state.incidentKindFilter !== 'all';
+          container.innerHTML =
+            '<div class="empty-state">' +
+              '<h3>' + (hasFilter ? 'No incidents match the selected filters' : 'No incidents recorded') + '</h3>' +
+              '<p>' + (hasFilter ? 'Try switching the status or incident kind filters.' : 'All monitored endpoints and certificates are running cleanly.') + '</p>' +
+              (hasFilter ? '<button type="button" id="btn-clear-incident-filters" class="btn btn-primary">Clear filters</button>' : '') +
+            '</div>';
+          return;
+        }
+
+        container.innerHTML = state.incidents.map((inc) => {
+          const isResolved = Boolean(inc.resolved_at);
+          const diffHtml = (inc.diff_before != null || inc.diff_after != null)
+            ? '<div class="diff-grid">' +
+                '<div><span class="diff-label" style="color:var(--diff-before-text);">Before</span><div class="diff-pane diff-before">' + escapeHtml(inc.diff_before || '(empty)') + '</div></div>' +
+                '<div><span class="diff-label" style="color:var(--diff-after-text);">After</span><div class="diff-pane diff-after">' + escapeHtml(inc.diff_after || '(empty)') + '</div></div>' +
+              '</div>'
+            : '';
+
+          return '<article class="panel-card" style="margin-bottom: 12px;">' +
+            '<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap;">' +
+              '<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; min-width:0;">' +
+                incidentKindBadge(inc.kind) +
+                '<button type="button" class="monitor-name-btn js-mon-inspect" data-id="' + escapeHtml(inc.monitor_id) + '" style="width:auto; font-size:14px;">' + escapeHtml(inc.monitor_name || 'Monitor') + '</button>' +
+                '<span class="badge">' + escapeHtml(monitorTypeLabel(inc.monitor_type)) + '</span>' +
+              '</div>' +
+              '<span class="pill ' + (isResolved ? 'pill-up' : 'pill-down') + '"><span class="pill-dot"></span>' + (isResolved ? 'Resolved' : 'Ongoing') + '</span>' +
+            '</div>' +
+            '<div style="margin-top:8px; font-size:13px; color:var(--text-primary);">' + escapeHtml(inc.summary) + '</div>' +
+            '<div class="help-text mono" style="margin-top:6px;">Started: ' + escapeHtml(formatDateTime(inc.started_at)) +
+              (inc.resolved_at ? (' | Resolved: ' + escapeHtml(formatDateTime(inc.resolved_at))) : ' | Status: Active') +
+            '</div>' +
+            diffHtml +
+          '</article>';
+        }).join('');
+      }
+
+      // --- Channels & Status Pages ---
       function renderChannels() {
         const container = $('channels-container');
         if (state.channels.length === 0) {
@@ -1810,11 +2755,11 @@
           const cfg = ch.config || {};
           let targetSummary = '';
           if (ch.channel_type === 'telegram') {
-            targetSummary = 'Chat ID: ' + (cfg.chat_id || '—');
+            targetSummary = 'Chat ID: ' + (cfg.chat_id || '-');
           } else if (ch.channel_type === 'discord') {
-            targetSummary = cfg.webhook_url || '—';
+            targetSummary = cfg.webhook_url || '-';
           } else {
-            targetSummary = cfg.url || '—';
+            targetSummary = cfg.url || '-';
           }
           const enabled = Boolean(ch.enabled);
           return '<article class="panel-card" style="margin-bottom:0; display:flex; flex-direction:column; gap:12px;">' +
@@ -1883,7 +2828,7 @@
 
       function renderSettings() {
         if (!state.user) return;
-        $('settings-email').textContent = state.user.email || '—';
+        $('settings-email').textContent = state.user.email || '-';
         $('settings-plan').textContent = (state.user.plan || 'free').toUpperCase();
         $('settings-admin-badge').classList.toggle('hidden', !state.user.is_admin);
         $('nav-tab-admin').classList.toggle('hidden', !state.user.is_admin);
@@ -1891,9 +2836,9 @@
           ? (state.user.api_key_prefix + '...')
           : 'None generated';
         const q = state.quotas || {};
-        $('quota-max-monitors').textContent = q.max_monitors !== undefined ? String(q.max_monitors) : '—';
-        $('quota-min-interval').textContent = q.min_interval_secs !== undefined ? (q.min_interval_secs + 's') : '—';
-        $('quota-retention').textContent = q.raw_retention_days !== undefined ? (q.raw_retention_days + 'd') : '—';
+        $('quota-max-monitors').textContent = q.max_monitors !== undefined ? String(q.max_monitors) : '-';
+        $('quota-min-interval').textContent = q.min_interval_secs !== undefined ? (q.min_interval_secs + 's') : '-';
+        $('quota-retention').textContent = q.raw_retention_days !== undefined ? (q.raw_retention_days + 'd') : '-';
       }
 
       async function loadAdminUsers() {
@@ -2080,14 +3025,34 @@
       }
 
       // --- Detail Drawer ---
-      function renderLatencyHistoryChart(checks) {
+      function computeLatencyStatsFallback(checks) {
+        if (!Array.isArray(checks) || checks.length === 0) {
+          return { p50_ms: null, p95_ms: null, max_ms: null, min_ms: null, sample_count: 0 };
+        }
+        const sorted = checks.map((c) => Number(c.latency_ms || 0)).sort((a, b) => a - b);
+        const n = sorted.length;
+        const pctIdx = (p) => Math.min(n - 1, Math.max(0, Math.ceil(n * p) - 1));
+        return {
+          p50_ms: sorted[pctIdx(0.50)],
+          p95_ms: sorted[pctIdx(0.95)],
+          max_ms: sorted[n - 1],
+          min_ms: sorted[0],
+          sample_count: n,
+        };
+      }
+
+      function renderLatencyHistoryChart(checks, latencyStats) {
         const items = Array.isArray(checks) ? [...checks].reverse() : [];
         if (items.length === 0) {
           return '<div class="help-text" style="padding:18px; text-align:center; background:var(--bg-base); border:1px solid var(--border); border-radius:var(--radius-sm);">No check samples recorded yet.</div>';
         }
+        const stats = (latencyStats && typeof latencyStats.sample_count === 'number' && latencyStats.sample_count > 0)
+          ? latencyStats
+          : computeLatencyStatsFallback(items);
+
         const w = 680;
-        const h = 150;
-        const padX = 12;
+        const h = 156;
+        const padX = 14;
         const padY = 16;
         const latencies = items.map((c) => Number(c.latency_ms || 0));
         const maxLat = Math.max(...latencies, 10);
@@ -2104,23 +3069,43 @@
 
         const poly = coords.map((p) => p.x.toFixed(1) + ',' + p.y.toFixed(1)).join(' ');
         const area = padX + ',' + (h - padY) + ' ' + poly + ' ' + (w - padX) + ',' + (h - padY);
-        const dots = coords.map((p) => {
+        const pointsSvg = coords.map((p) => {
           const fill = p.c.is_up ? '#f97316' : '#ef4444';
-          return '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="3" fill="' + fill + '"><title>' +
-            escapeHtml(formatDateTime(p.c.checked_at) + ' — ' + p.c.latency_ms + ' ms (' + (p.c.is_up ? 'UP' : 'DOWN') + ')') +
-            '</title></circle>';
+          const statusStr = p.c.is_up ? 'UP' : 'DOWN';
+          const timeStr = formatDateTime(p.c.checked_at);
+          const codeStr = (p.c.status_code !== null && p.c.status_code !== undefined) ? String(p.c.status_code) : '';
+          const errStr = p.c.error_message ? String(p.c.error_message) : '';
+          const ariaLabel = p.c.latency_ms + ' ms, ' + statusStr + (codeStr ? ', HTTP ' + codeStr : '') + ', ' + timeStr;
+          return '<g class="js-latency-point" tabindex="0" role="img" aria-label="' + escapeHtml(ariaLabel) + '"' +
+            ' data-x="' + p.x.toFixed(1) + '"' +
+            ' data-time="' + escapeHtml(timeStr) + '"' +
+            ' data-ms="' + escapeHtml(p.c.latency_ms) + '"' +
+            ' data-status="' + statusStr + '"' +
+            ' data-code="' + escapeHtml(codeStr) + '"' +
+            ' data-err="' + escapeHtml(errStr) + '">' +
+            '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="10" fill="transparent"/>' +
+            '<circle class="latency-dot" cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="3.5" fill="' + fill + '"/>' +
+          '</g>';
         }).join('');
 
-        return '<div style="background:var(--bg-base); border:1px solid var(--border); border-radius:var(--radius-sm); padding:10px;">' +
-          '<div style="display:flex; justify-content:space-between; font-size:11px; color:var(--text-muted); margin-bottom:4px;">' +
-            '<span>Max: ' + escapeHtml(maxLat) + ' ms</span>' +
+        const p50Txt = stats.p50_ms !== null && stats.p50_ms !== undefined ? (stats.p50_ms + ' ms') : '-';
+        const p95Txt = stats.p95_ms !== null && stats.p95_ms !== undefined ? (stats.p95_ms + ' ms') : '-';
+        const maxTxt = stats.max_ms !== null && stats.max_ms !== undefined ? (stats.max_ms + ' ms') : '-';
+
+        return '<div style="background:var(--bg-base); border:1px solid var(--border); border-radius:var(--radius-sm); padding:12px;">' +
+          '<div class="latency-stats-bar">' +
+            '<div class="latency-stat-chips">' +
+              '<span class="latency-stat-chip">P50: <strong>' + escapeHtml(p50Txt) + '</strong></span>' +
+              '<span class="latency-stat-chip">P95: <strong>' + escapeHtml(p95Txt) + '</strong></span>' +
+              '<span class="latency-stat-chip">Max: <strong>' + escapeHtml(maxTxt) + '</strong></span>' +
+            '</div>' +
             '<span>Last ' + escapeHtml(items.length) + ' checks</span>' +
-            '<span>Min: ' + escapeHtml(minLat) + ' ms</span>' +
           '</div>' +
-          '<svg viewBox="0 0 ' + w + ' ' + h + '" style="width:100%; height:140px; display:block;">' +
-            '<line x1="' + padX + '" y1="' + (h / 2) + '" x2="' + (w - padX) + '" y2="' + (h / 2) + '" stroke="#27272f" stroke-dasharray="4 4" stroke-width="1"/>' +
+          '<svg viewBox="0 0 ' + w + ' ' + h + '" style="width:100%; height:146px; display:block; overflow:visible;">' +
+            '<line x1="' + padX + '" y1="' + (h / 2) + '" x2="' + (w - padX) + '" y2="' + (h / 2) + '" stroke="var(--chart-grid)" stroke-dasharray="4 4" stroke-width="1"/>' +
+            '<line id="latency-crosshair" x1="0" y1="' + (padY - 4) + '" x2="0" y2="' + (h - padY + 4) + '" stroke="var(--border-strong)" stroke-dasharray="3 3" stroke-width="1.2" class="hidden"/>' +
             (coords.length > 1 ? '<polygon points="' + area + '" fill="#f97316" fill-opacity="0.12"/><polyline points="' + poly + '" fill="none" stroke="#f97316" stroke-width="2" stroke-linejoin="round"/>' : '') +
-            dots +
+            pointsSvg +
           '</svg>' +
         '</div>';
       }
@@ -2138,12 +3123,24 @@
         '<div class="uptime-legend"><span>' + escapeHtml(bars[0].date) + '</span><span>90 days</span><span>' + escapeHtml(bars[bars.length - 1].date) + '</span></div>';
       }
 
+      function renderDrawerSkeleton() {
+        return '<div aria-busy="true">' +
+          '<div style="display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:16px;">' +
+            '<div style="display:flex; gap:8px;"><div class="skeleton-block" style="width:72px; height:24px;"></div><div class="skeleton-block" style="width:96px; height:24px;"></div></div>' +
+            '<div style="display:flex; gap:8px;"><div class="skeleton-block" style="width:100px; height:28px;"></div><div class="skeleton-block" style="width:68px; height:28px;"></div></div>' +
+          '</div>' +
+          '<div class="drawer-section"><div class="skeleton-block" style="width:110px; height:12px; margin-bottom:10px;"></div><div class="skeleton-block" style="width:100%; height:30px;"></div></div>' +
+          '<div class="drawer-section"><div class="skeleton-block" style="width:120px; height:12px; margin-bottom:10px;"></div><div class="skeleton-block" style="width:100%; height:170px;"></div></div>' +
+          '<div class="drawer-section"><div class="skeleton-block" style="width:130px; height:12px; margin-bottom:10px;"></div><div class="skeleton-block" style="width:100%; height:130px;"></div></div>' +
+        '</div>';
+      }
+
       async function loadMonitorDetail(id, opts = {}) {
         state.inspectedMonitorId = id;
         if (!opts.silent) {
           $('drawer-title').textContent = 'Loading monitor...';
           $('drawer-subtitle').textContent = '';
-          $('drawer-body').innerHTML = '<div style="padding:36px; text-align:center;"><div class="spinner" style="margin:0 auto;"></div></div>';
+          $('drawer-body').innerHTML = renderDrawerSkeleton();
           $('detail-drawer-backdrop').classList.remove('hidden');
         }
 
@@ -2152,11 +3149,12 @@
         const checks = Array.isArray(data.checks) ? data.checks : [];
         const daily = Array.isArray(data.daily_uptime) ? data.daily_uptime : [];
         const incidents = Array.isArray(data.incidents) ? data.incidents : [];
+        const isPaused = mon.status === 'paused';
 
         $('drawer-title').textContent = mon.name || 'Monitor';
         $('drawer-subtitle').textContent = mon.monitor_type === 'heartbeat'
-          ? ('HEARTBEAT • /api/heartbeat/' + (mon.heartbeat_token || ''))
-          : (monitorTypeLabel(mon.monitor_type) + ' • ' + (mon.url || ''));
+          ? ('HEARTBEAT | /api/heartbeat/' + (mon.heartbeat_token || ''))
+          : (monitorTypeLabel(mon.monitor_type) + ' | ' + (mon.url || ''));
 
         const hbBlock = mon.monitor_type === 'heartbeat' && mon.heartbeat_token
           ? '<div class="code-box" style="margin-top:12px;"><code>' + escapeHtml(heartbeatCommand(mon.heartbeat_token)) + '</code>' +
@@ -2175,8 +3173,8 @@
               return '<tr>' +
                 '<td class="mono">' + escapeHtml(formatDateTime(c.checked_at)) + '</td>' +
                 '<td><span class="pill ' + (up ? 'pill-up' : 'pill-down') + '">' + (up ? 'UP' : 'DOWN') + '</span></td>' +
-                '<td class="mono">' + escapeHtml(c.status_code ?? '—') + '</td>' +
-                '<td class="mono">' + escapeHtml(c.latency_ms) + ' ms' + (c.error_message ? '<div style="color:#fca5a5; font-size:11px; margin-top:2px;">' + escapeHtml(c.error_message) + '</div>' : '') + '</td>' +
+                '<td class="mono">' + escapeHtml(c.status_code ?? '-') + '</td>' +
+                '<td class="mono">' + escapeHtml(c.latency_ms) + ' ms' + (c.error_message ? '<div style="color:var(--red-text); font-size:11px; margin-top:2px;">' + escapeHtml(c.error_message) + '</div>' : '') + '</td>' +
               '</tr>';
             }).join('');
 
@@ -2184,47 +3182,43 @@
           ? '<div class="help-text">No incidents recorded.</div>'
           : incidents.map((inc) => {
               const isResolved = Boolean(inc.resolved_at);
-              const kindBadge = inc.kind === 'content_change'
-                ? '<span class="badge badge-ssl-warn">Web Change</span>'
-                : (inc.kind === 'ssl_expiry'
-                  ? '<span class="badge badge-ssl-warn">SSL Expiry</span>'
-                  : '<span class="badge badge-ssl-crit">Downtime</span>');
-
-              const diffHtml = (inc.diff_before !== null || inc.diff_after !== null)
+              const diffHtml = (inc.diff_before != null || inc.diff_after != null)
                 ? '<div class="diff-grid">' +
-                    '<div><span class="diff-label" style="color:#f87171;">Before</span><div class="diff-pane diff-before">' + escapeHtml(inc.diff_before || '(empty)') + '</div></div>' +
-                    '<div><span class="diff-label" style="color:#4ade80;">After</span><div class="diff-pane diff-after">' + escapeHtml(inc.diff_after || '(empty)') + '</div></div>' +
+                    '<div><span class="diff-label" style="color:var(--diff-before-text);">Before</span><div class="diff-pane diff-before">' + escapeHtml(inc.diff_before || '(empty)') + '</div></div>' +
+                    '<div><span class="diff-label" style="color:var(--diff-after-text);">After</span><div class="diff-pane diff-after">' + escapeHtml(inc.diff_after || '(empty)') + '</div></div>' +
                   '</div>'
                 : '';
 
               return '<div class="panel-card" style="padding:12px; margin-bottom:10px;">' +
                 '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">' +
-                  '<div style="display:flex; align-items:center; gap:8px;">' + kindBadge + '<strong>' + escapeHtml(inc.summary) + '</strong></div>' +
+                  '<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">' + incidentKindBadge(inc.kind) + '<strong>' + escapeHtml(inc.summary) + '</strong></div>' +
                   '<span class="pill ' + (isResolved ? 'pill-up' : 'pill-down') + '">' + (isResolved ? 'Resolved' : 'Ongoing') + '</span>' +
                 '</div>' +
                 '<div class="help-text mono" style="margin-top:6px;">Started: ' + escapeHtml(formatDateTime(inc.started_at)) +
-                  (inc.resolved_at ? (' • Resolved: ' + escapeHtml(formatDateTime(inc.resolved_at))) : '') + '</div>' +
+                  (inc.resolved_at ? (' | Resolved: ' + escapeHtml(formatDateTime(inc.resolved_at))) : '') + '</div>' +
                 diffHtml +
               '</div>';
             }).join('');
 
         $('drawer-body').innerHTML =
           '<div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">' +
-            '<div style="display:flex; align-items:center; gap:8px;">' +
+            '<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">' +
               statusPillHtml(mon.status) +
               renderSslBadge(mon) +
               '<span class="badge">Interval ' + escapeHtml(mon.interval_secs) + 's</span>' +
               '<span class="badge">Retries ' + escapeHtml(mon.confirm_retries) + '</span>' +
             '</div>' +
-            '<div style="display:flex; gap:6px;">' +
+            '<div style="display:flex; gap:6px; flex-wrap:wrap;">' +
               (mon.monitor_type !== 'heartbeat' ? '<button type="button" class="btn btn-sm btn-primary js-drawer-run" data-id="' + escapeHtml(mon.id) + '">Run Check Now</button>' : '') +
+              '<button type="button" class="btn btn-sm js-drawer-toggle" data-id="' + escapeHtml(mon.id) + '">' + (isPaused ? 'Resume' : 'Pause') + '</button>' +
               '<button type="button" class="btn btn-sm js-drawer-edit" data-id="' + escapeHtml(mon.id) + '">Edit</button>' +
+              '<button type="button" class="btn btn-sm btn-danger js-drawer-delete" data-id="' + escapeHtml(mon.id) + '">Delete</button>' +
             '</div>' +
           '</div>' +
           hbBlock +
           sslBlock +
           '<div class="drawer-section"><h4>90-Day Uptime</h4>' + renderDailyUptimeBars(daily) + '</div>' +
-          '<div class="drawer-section"><h4>Latency History</h4>' + renderLatencyHistoryChart(checks) + '</div>' +
+          '<div class="drawer-section"><h4>Latency History</h4>' + renderLatencyHistoryChart(checks, data.latency_stats) + '</div>' +
           '<div class="drawer-section"><h4>Incidents &amp; Web-Change Diffs</h4>' + incidentsHtml + '</div>' +
           '<div class="drawer-section"><h4>Recent Checks</h4>' +
             '<div class="table-wrap"><table><thead><tr><th>Time</th><th>Status</th><th>Code</th><th>Latency / Notes</th></tr></thead><tbody>' + checksRows + '</tbody></table></div>' +
@@ -2234,9 +3228,14 @@
       function closeDrawer() {
         $('detail-drawer-backdrop').classList.add('hidden');
         state.inspectedMonitorId = null;
+        $('floating-tooltip').classList.add('hidden');
       }
 
       // --- Event Listeners ---
+      document.querySelectorAll('.js-theme-toggle').forEach((btn) => {
+        btn.addEventListener('click', toggleTheme);
+      });
+
       $('tab-login').addEventListener('click', () => setAuthMode('login'));
       $('tab-register').addEventListener('click', () => setAuthMode('register'));
 
@@ -2267,6 +3266,22 @@
         btn.addEventListener('click', () => switchTab(btn.dataset.tab));
       });
 
+      $('user-menu-btn').addEventListener('click', (e) => {
+        e.stopPropagation();
+        toggleUserMenu();
+      });
+
+      $('menu-settings-btn').addEventListener('click', () => {
+        closeUserMenu();
+        switchTab('settings');
+      });
+
+      document.addEventListener('click', (e) => {
+        if (!e.target.closest('#user-menu-wrap')) {
+          closeUserMenu();
+        }
+      });
+
       $('auto-refresh-btn').addEventListener('click', () => {
         state.autoRefresh = !state.autoRefresh;
         $('auto-refresh-btn').classList.toggle('on', state.autoRefresh);
@@ -2284,21 +3299,89 @@
       });
 
       $('logout-btn').addEventListener('click', async () => {
+        closeUserMenu();
         await api('/api/auth/logout', { method: 'POST' }).catch(() => null);
         state.user = null;
         state.quotas = null;
         state.monitors = [];
+        state.summary = { total: 0, up: 0, down: 0, paused: 0, pending: 0, avg_latency_ms: null, active_incidents: 0 };
+        state.monitorSearch = '';
+        state.monitorStatusFilter = 'all';
+        state.monitorTypeFilter = 'all';
+        state.incidents = [];
+        state.incidentsReqSeq++;
+        state.incidentsLoading = false;
+        state.incidentsError = null;
+        state.incidentStatusFilter = 'all';
+        state.incidentKindFilter = 'all';
         state.channels = [];
         state.statusPages = [];
         state.adminUsers = [];
         state.adminStats = null;
         state.adminSearch = '';
         state.activeTab = 'monitors';
+
+        $('monitors-search').value = '';
         $('admin-search').value = '';
+        $('new-api-key-box').classList.add('hidden');
+        $('new-api-key-value').textContent = '';
         $('nav-tab-admin').classList.add('hidden');
+        $('nav-incidents-badge').classList.add('hidden');
+        syncMonitorFilterUi();
+        syncIncidentFilterUi();
         closeDrawer();
         showAuthView();
         toast('Signed out');
+      });
+
+      // Monitors Toolbar Events
+      $('monitors-search').addEventListener('input', (e) => {
+        state.monitorSearch = e.target.value || '';
+        renderDashboard();
+      });
+      $('filter-status-group').addEventListener('click', (e) => {
+        const btn = e.target.closest('.filter-pill');
+        if (!btn) return;
+        state.monitorStatusFilter = btn.dataset.status || 'all';
+        syncMonitorFilterUi();
+        renderDashboard();
+      });
+      $('filter-type-group').addEventListener('click', (e) => {
+        const btn = e.target.closest('.filter-pill');
+        if (!btn) return;
+        state.monitorTypeFilter = btn.dataset.type || 'all';
+        syncMonitorFilterUi();
+        renderDashboard();
+      });
+      $('view-mode-toggle').addEventListener('click', (e) => {
+        const btn = e.target.closest('.view-btn');
+        if (!btn) return;
+        const view = btn.dataset.view === 'table' ? 'table' : 'cards';
+        state.monitorsViewMode = view;
+        try {
+          localStorage.setItem(VIEW_KEY, view);
+        } catch (_) {}
+        syncMonitorFilterUi();
+        renderDashboard();
+      });
+
+      // Incidents Toolbar Events
+      $('inc-filter-status').addEventListener('click', (e) => {
+        const btn = e.target.closest('.filter-pill');
+        if (!btn) return;
+        state.incidentStatusFilter = btn.dataset.status || 'all';
+        syncIncidentFilterUi();
+        loadIncidents().catch(() => null);
+      });
+      $('inc-filter-kind').addEventListener('click', (e) => {
+        const btn = e.target.closest('.filter-pill');
+        if (!btn) return;
+        state.incidentKindFilter = btn.dataset.kind || 'all';
+        syncIncidentFilterUi();
+        loadIncidents().catch(() => null);
+      });
+      $('btn-incidents-refresh').addEventListener('click', () => {
+        loadIncidents().catch(() => null);
       });
 
       $('admin-search').addEventListener('input', (e) => {
@@ -2319,6 +3402,9 @@
       $('mon-type').addEventListener('change', updateMonitorTypeFields);
       $('monitor-modal-close').addEventListener('click', closeMonitorModal);
       $('monitor-modal-cancel').addEventListener('click', closeMonitorModal);
+      $('monitor-modal').addEventListener('click', (e) => {
+        if (e.target === $('monitor-modal')) closeMonitorModal();
+      });
       $('btn-copy-modal-heartbeat-url').addEventListener('click', () => {
         copyText($('mon-heartbeat-url').textContent, 'Heartbeat URL copied');
       });
@@ -2383,6 +3469,9 @@
             : await api('/api/monitors', { method: 'POST', body: payload });
           closeMonitorModal();
           await loadAllData({ silent: true });
+          if (state.inspectedMonitorId && state.inspectedMonitorId === id) {
+            await loadMonitorDetail(id, { silent: true });
+          }
           toast(id ? 'Monitor updated' : 'Monitor created', 'success');
           if (!id && res && res.monitor && res.monitor.monitor_type === 'heartbeat') {
             loadMonitorDetail(res.monitor.id);
@@ -2400,6 +3489,9 @@
       $('ch-type').addEventListener('change', updateChannelTypeFields);
       $('channel-modal-close').addEventListener('click', closeChannelModal);
       $('channel-modal-cancel').addEventListener('click', closeChannelModal);
+      $('channel-modal').addEventListener('click', (e) => {
+        if (e.target === $('channel-modal')) closeChannelModal();
+      });
 
       $('channel-form').addEventListener('submit', async (e) => {
         e.preventDefault();
@@ -2442,6 +3534,9 @@
       $('btn-new-status-page').addEventListener('click', () => openStatusPageModal(null));
       $('sp-modal-close').addEventListener('click', closeStatusPageModal);
       $('sp-modal-cancel').addEventListener('click', closeStatusPageModal);
+      $('status-page-modal').addEventListener('click', (e) => {
+        if (e.target === $('status-page-modal')) closeStatusPageModal();
+      });
       $('sp-accent-picker').addEventListener('input', (e) => {
         $('sp-accent').value = e.target.value;
       });
@@ -2518,6 +3613,7 @@
       });
       document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
+          closeUserMenu();
           closeMonitorModal();
           closeChannelModal();
           closeStatusPageModal();
@@ -2525,18 +3621,33 @@
         }
       });
 
-      // Delegated Actions
+      // Delegated Actions & Card/Row Clicks
       document.addEventListener('click', async (e) => {
         const target = e.target.closest('button');
         if (!target) {
-          const inspectTitle = e.target.closest('.js-mon-inspect');
-          if (inspectTitle && inspectTitle.dataset.id) {
-            loadMonitorDetail(inspectTitle.dataset.id).catch((err) => toast(err.message, 'error'));
+          if (e.target.closest('a, input, select, textarea, label')) return;
+          const cardOrRow = e.target.closest('.js-mon-card');
+          if (cardOrRow && cardOrRow.dataset.monitorId) {
+            loadMonitorDetail(cardOrRow.dataset.monitorId).catch((err) => toast(err.message, 'error'));
           }
           return;
         }
 
-        if (target.classList.contains('js-empty-new-mon')) {
+        if (target.id === 'btn-clear-monitor-filters') {
+          state.monitorSearch = '';
+          state.monitorStatusFilter = 'all';
+          state.monitorTypeFilter = 'all';
+          $('monitors-search').value = '';
+          syncMonitorFilterUi();
+          renderDashboard();
+        } else if (target.id === 'btn-clear-incident-filters') {
+          state.incidentStatusFilter = 'all';
+          state.incidentKindFilter = 'all';
+          syncIncidentFilterUi();
+          loadIncidents().catch(() => null);
+        } else if (target.id === 'btn-incidents-retry') {
+          loadIncidents().catch(() => null);
+        } else if (target.classList.contains('js-empty-new-mon')) {
           openMonitorModal(null);
         } else if (target.classList.contains('js-empty-new-ch')) {
           openChannelModal();
@@ -2563,18 +3674,21 @@
           } finally {
             target.disabled = false;
           }
-        } else if (target.classList.contains('js-mon-toggle')) {
+        } else if (target.classList.contains('js-mon-toggle') || target.classList.contains('js-drawer-toggle')) {
           target.disabled = true;
           try {
             await api('/api/monitors/' + encodeURIComponent(target.dataset.id) + '/toggle', { method: 'POST' });
             await loadAllData({ silent: true });
+            if (state.inspectedMonitorId === target.dataset.id) {
+              await loadMonitorDetail(target.dataset.id, { silent: true });
+            }
             toast('Monitor status updated', 'success');
           } catch (err) {
             toast(err.message, 'error');
           } finally {
             target.disabled = false;
           }
-        } else if (target.classList.contains('js-mon-delete')) {
+        } else if (target.classList.contains('js-mon-delete') || target.classList.contains('js-drawer-delete')) {
           if (!window.confirm('Delete this monitor and all its check history?')) return;
           target.disabled = true;
           try {
@@ -2639,6 +3753,7 @@
               const me = await api('/api/auth/me');
               state.user = me.user;
               state.quotas = me.quotas;
+              updateUserHeader();
               renderSettings();
             }
             await loadAdminUsers();
@@ -2693,22 +3808,85 @@
         }
       });
 
-      // Uptime bar tooltip
+      // Interactive Tooltips (90-day bars, Recent check mini-bars, Latency chart points)
       const tooltip = $('floating-tooltip');
-      document.addEventListener('mouseover', (e) => {
-        const bar = e.target.closest('.js-uptime-bar');
-        if (!bar) return;
-        tooltip.textContent = bar.dataset.date + ' • ' + bar.dataset.pct + ' (' + bar.dataset.checks + ' checks)';
+
+      function positionTooltipAt(x, y) {
+        const w = tooltip.offsetWidth || 220;
+        const left = Math.max(8, Math.min(x + 12, window.innerWidth - w - 12));
+        const top = Math.max(8, y - 40);
+        tooltip.style.left = left + 'px';
+        tooltip.style.top = top + 'px';
+      }
+
+      function showLatencyPointTooltip(pt, clientX, clientY) {
+        const xVal = pt.dataset.x;
+        const crosshair = $('latency-crosshair');
+        if (crosshair && xVal) {
+          crosshair.setAttribute('x1', xVal);
+          crosshair.setAttribute('x2', xVal);
+          crosshair.classList.remove('hidden');
+        }
+        const codePart = pt.dataset.code ? (' (HTTP ' + pt.dataset.code + ')') : '';
+        const errPart = pt.dataset.err ? (' - ' + pt.dataset.err) : '';
+        tooltip.textContent = pt.dataset.ms + ' ms | ' + pt.dataset.status + codePart + ' | ' + pt.dataset.time + errPart;
         tooltip.classList.remove('hidden');
+        positionTooltipAt(clientX, clientY);
+      }
+
+      document.addEventListener('mouseover', (e) => {
+        const uptimeBar = e.target.closest('.js-uptime-bar');
+        if (uptimeBar) {
+          tooltip.textContent = uptimeBar.dataset.date + ' | ' + uptimeBar.dataset.pct + ' (' + uptimeBar.dataset.checks + ' checks)';
+          tooltip.classList.remove('hidden');
+          positionTooltipAt(e.clientX, e.clientY);
+          return;
+        }
+        const recentBar = e.target.closest('.js-recent-bar');
+        if (recentBar) {
+          tooltip.textContent = recentBar.dataset.status + ' | ' + recentBar.dataset.ms + ' ms | ' + recentBar.dataset.time;
+          tooltip.classList.remove('hidden');
+          positionTooltipAt(e.clientX, e.clientY);
+          return;
+        }
+        const latencyPt = e.target.closest('.js-latency-point');
+        if (latencyPt) {
+          showLatencyPointTooltip(latencyPt, e.clientX, e.clientY);
+        }
       });
+
       document.addEventListener('mousemove', (e) => {
         if (tooltip.classList.contains('hidden')) return;
-        tooltip.style.left = Math.min(e.clientX + 12, window.innerWidth - 240) + 'px';
-        tooltip.style.top = Math.max(e.clientY - 38, 8) + 'px';
+        if (e.target.closest('.js-uptime-bar, .js-recent-bar, .js-latency-point')) {
+          positionTooltipAt(e.clientX, e.clientY);
+        }
       });
+
       document.addEventListener('mouseout', (e) => {
-        if (e.target.closest('.js-uptime-bar')) {
+        if (e.target.closest('.js-uptime-bar, .js-recent-bar')) {
           tooltip.classList.add('hidden');
+        }
+        const latencyPt = e.target.closest('.js-latency-point');
+        if (latencyPt && (!e.relatedTarget || !latencyPt.contains(e.relatedTarget))) {
+          tooltip.classList.add('hidden');
+          const crosshair = $('latency-crosshair');
+          if (crosshair) crosshair.classList.add('hidden');
+        }
+      });
+
+      document.addEventListener('focusin', (e) => {
+        const latencyPt = e.target.closest('.js-latency-point');
+        if (latencyPt) {
+          const rect = latencyPt.getBoundingClientRect();
+          showLatencyPointTooltip(latencyPt, rect.left + rect.width / 2, rect.top);
+        }
+      });
+
+      document.addEventListener('focusout', (e) => {
+        if (e.target.closest('.js-latency-point')) {
+          tooltip.classList.add('hidden');
+          const crosshair = $('latency-crosshair');
+          if (crosshair) crosshair.classList.add('hidden');
         }
       });
 

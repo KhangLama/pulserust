@@ -1,32 +1,99 @@
 <!DOCTYPE html>
-<html lang="en" class="dark">
+<html lang="en" data-theme="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Service Status — {{APP_NAME}}</title>
+  <title>Service Status - {{APP_NAME}}</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23f97316'/%3E%3Cpolyline points='20 12 17 12 14.5 19 9.5 5 7 12 4 12' fill='none' stroke='%2309090b' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <script>
+    (() => {
+      try {
+        const saved = localStorage.getItem('pulserust_theme');
+        const theme = (saved === 'light' || saved === 'dark')
+          ? saved
+          : (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+        document.documentElement.setAttribute('data-theme', theme);
+      } catch (_) {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      }
+    })();
+  </script>
   <style>
-    :root {
+    :root,
+    [data-theme="dark"] {
       --bg-base: #09090b;
       --bg-surface: #111115;
       --bg-elevated: #18181d;
+      --bg-hover: #202027;
       --border: #27272f;
       --border-strong: #3a3a46;
       --text-primary: #f4f4f5;
       --text-secondary: #a1a1aa;
-      --text-muted: #71717a;
+      --text-muted: #8e8e98;
       --accent: #f97316;
+      --accent-text: #fb923c;
+      --accent-on: #09090b;
       --green: #22c55e;
+      --green-text: #4ade80;
       --green-soft: rgba(34, 197, 94, 0.14);
+      --green-border: rgba(34, 197, 94, 0.36);
       --red: #ef4444;
+      --red-text: #f87171;
       --red-soft: rgba(239, 68, 68, 0.14);
+      --red-border: rgba(239, 68, 68, 0.42);
       --amber: #f59e0b;
+      --amber-text: #fbbf24;
       --amber-soft: rgba(245, 158, 11, 0.14);
-      --zinc-soft: rgba(113, 113, 122, 0.18);
+      --amber-border: rgba(245, 158, 11, 0.4);
+      --zinc-soft: rgba(161, 161, 170, 0.14);
+      --bar-empty: #27272f;
+      --tooltip-bg: #111115;
+      --tooltip-shadow: 0 8px 20px rgba(9, 9, 11, 0.72);
+      --banner-op-bg: linear-gradient(135deg, rgba(34, 197, 94, 0.12), rgba(17, 17, 21, 0.96));
+      --banner-deg-bg: linear-gradient(135deg, rgba(245, 158, 11, 0.14), rgba(17, 17, 21, 0.96));
+      --banner-out-bg: linear-gradient(135deg, rgba(239, 68, 68, 0.16), rgba(17, 17, 21, 0.96));
+      --skeleton-base: #18181d;
+      --skeleton-highlight: #24242c;
       --radius: 12px;
       --radius-sm: 6px;
-      --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
       --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    [data-theme="light"] {
+      --bg-base: #f4f4f5;
+      --bg-surface: #fafafa;
+      --bg-elevated: #ececef;
+      --bg-hover: #e4e4e7;
+      --border: #d4d4d8;
+      --border-strong: #a1a1aa;
+      --text-primary: #18181b;
+      --text-secondary: #3f3f46;
+      --text-muted: #52525b;
+      --accent: #f97316;
+      --accent-text: #9a3412;
+      --accent-on: #09090b;
+      --green: #16a34a;
+      --green-text: #166534;
+      --green-soft: rgba(22, 163, 74, 0.12);
+      --green-border: rgba(22, 163, 74, 0.35);
+      --red: #dc2626;
+      --red-text: #991b1b;
+      --red-soft: rgba(220, 38, 38, 0.12);
+      --red-border: rgba(220, 38, 38, 0.38);
+      --amber: #d97706;
+      --amber-text: #92400e;
+      --amber-soft: rgba(217, 119, 6, 0.12);
+      --amber-border: rgba(217, 119, 6, 0.38);
+      --zinc-soft: rgba(82, 82, 91, 0.12);
+      --bar-empty: #d4d4d8;
+      --tooltip-bg: #fafafa;
+      --tooltip-shadow: 0 8px 20px rgba(24, 24, 27, 0.14);
+      --banner-op-bg: linear-gradient(135deg, rgba(22, 163, 74, 0.10), rgba(250, 250, 250, 0.96));
+      --banner-deg-bg: linear-gradient(135deg, rgba(217, 119, 6, 0.12), rgba(250, 250, 250, 0.96));
+      --banner-out-bg: linear-gradient(135deg, rgba(220, 38, 38, 0.12), rgba(250, 250, 250, 0.96));
+      --skeleton-base: #e4e4e7;
+      --skeleton-highlight: #d4d4d8;
     }
 
     *, *::before, *::after {
@@ -42,20 +109,35 @@
       font-size: 14px;
       line-height: 1.5;
       -webkit-font-smoothing: antialiased;
-      min-height: 100vh;
+      min-height: 100dvh;
+      overflow-x: hidden;
     }
 
     .hidden {
       display: none !important;
     }
 
+    button:focus-visible,
+    a:focus-visible,
+    .uptime-bar:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    button:active,
+    .footer a:active,
+    .error-link:active {
+      transform: translateY(1px) scale(0.98);
+    }
+
     .page-shell {
-      max-width: 900px;
+      max-width: 920px;
       margin: 0 auto;
       padding: 36px 20px 56px;
       display: flex;
       flex-direction: column;
-      min-height: 100vh;
+      min-height: 100dvh;
+      width: 100%;
     }
 
     .header {
@@ -67,6 +149,11 @@
       margin-bottom: 24px;
     }
 
+    .title-wrap {
+      min-width: 0;
+      flex: 1 1 280px;
+    }
+
     .title-wrap h1 {
       margin: 0 0 6px;
       font-size: 26px;
@@ -75,6 +162,8 @@
       display: flex;
       align-items: center;
       gap: 10px;
+      line-height: 1.2;
+      word-break: break-word;
     }
 
     .accent-dot {
@@ -82,7 +171,8 @@
       height: 12px;
       border-radius: 50%;
       background: var(--accent);
-      box-shadow: 0 0 14px var(--accent);
+      box-shadow: 0 0 0 3px var(--bg-elevated);
+      border: 1px solid var(--border-strong);
       flex-shrink: 0;
     }
 
@@ -90,13 +180,48 @@
       margin: 0;
       color: var(--text-secondary);
       font-size: 14px;
+      max-width: 65ch;
+    }
+
+    .header-meta {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
     }
 
     .refresh-meta {
       font-size: 12px;
       color: var(--text-muted);
       font-family: var(--font-mono);
-      padding-top: 6px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 36px;
+      height: 36px;
+      padding: 0;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      cursor: pointer;
+      transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+    }
+
+    .icon-btn:hover {
+      background: var(--bg-hover);
+      border-color: var(--border-strong);
+    }
+
+    .icon-btn svg {
+      width: 17px;
+      height: 17px;
+      display: block;
     }
 
     /* Overall Banner */
@@ -104,7 +229,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 14px;
+      gap: 16px;
       flex-wrap: wrap;
       padding: 18px 20px;
       border-radius: var(--radius);
@@ -113,51 +238,108 @@
     }
 
     .banner-operational {
-      background: linear-gradient(135deg, rgba(34, 197, 94, 0.14), rgba(17, 17, 21, 0.95));
-      border-color: rgba(34, 197, 94, 0.35);
+      background: var(--banner-op-bg);
+      border-color: var(--green-border);
     }
 
     .banner-degraded {
-      background: linear-gradient(135deg, rgba(245, 158, 11, 0.16), rgba(17, 17, 21, 0.95));
-      border-color: rgba(245, 158, 11, 0.4);
+      background: var(--banner-deg-bg);
+      border-color: var(--amber-border);
     }
 
     .banner-major_outage {
-      background: linear-gradient(135deg, rgba(239, 68, 68, 0.18), rgba(17, 17, 21, 0.95));
-      border-color: rgba(239, 68, 68, 0.45);
+      background: var(--banner-out-bg);
+      border-color: var(--red-border);
     }
 
     .banner-main {
       display: flex;
       align-items: center;
       gap: 12px;
+      min-width: 0;
+      flex: 1 1 280px;
     }
 
     .banner-indicator {
-      width: 14px;
-      height: 14px;
+      width: 12px;
+      height: 12px;
       border-radius: 50%;
       flex-shrink: 0;
     }
 
-    .banner-operational .banner-indicator { background: var(--green); box-shadow: 0 0 12px var(--green); }
-    .banner-degraded .banner-indicator { background: var(--amber); box-shadow: 0 0 12px var(--amber); }
-    .banner-major_outage .banner-indicator { background: var(--red); box-shadow: 0 0 12px var(--red); }
+    .banner-operational .banner-indicator {
+      background: var(--green);
+      box-shadow: 0 0 0 3px var(--green-soft);
+    }
+
+    .banner-degraded .banner-indicator {
+      background: var(--amber);
+      box-shadow: 0 0 0 3px var(--amber-soft);
+    }
+
+    .banner-major_outage .banner-indicator {
+      background: var(--red);
+      box-shadow: 0 0 0 3px var(--red-soft);
+    }
 
     .banner-title {
       font-size: 17px;
       font-weight: 700;
       letter-spacing: -0.01em;
+      color: var(--text-primary);
     }
 
     .banner-sub {
       font-size: 12px;
       color: var(--text-secondary);
+      margin-top: 2px;
+    }
+
+    .banner-aside {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .uptime-summary-box {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      padding: 6px 12px;
+      border-radius: var(--radius-sm);
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+    }
+
+    .uptime-summary-label {
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      line-height: 1.2;
+    }
+
+    .uptime-summary-value {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--text-primary);
+      line-height: 1.25;
+      font-variant-numeric: tabular-nums;
     }
 
     /* Section */
-    .section-title {
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
       margin: 0 0 12px;
+    }
+
+    .section-title {
+      margin: 0;
       font-size: 13px;
       font-weight: 600;
       text-transform: uppercase;
@@ -194,12 +376,14 @@
       align-items: center;
       gap: 8px;
       flex-wrap: wrap;
+      min-width: 0;
     }
 
     .monitor-name {
       font-size: 15px;
       font-weight: 600;
       color: var(--text-primary);
+      word-break: break-word;
     }
 
     .badge {
@@ -211,9 +395,10 @@
       font-weight: 600;
       text-transform: uppercase;
       letter-spacing: 0.04em;
-      background: var(--bg-base);
+      background: var(--bg-elevated);
       border: 1px solid var(--border);
       color: var(--text-secondary);
+      white-space: nowrap;
     }
 
     .monitor-stats {
@@ -227,6 +412,7 @@
 
     .mono {
       font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
     }
 
     .pill {
@@ -238,15 +424,42 @@
       font-size: 11px;
       font-weight: 600;
       text-transform: uppercase;
+      border: 1px solid transparent;
+      white-space: nowrap;
     }
-    .pill-dot { width: 7px; height: 7px; border-radius: 50%; }
-    .pill-up { background: var(--green-soft); color: #4ade80; }
+
+    .pill-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+    }
+
+    .pill-up {
+      background: var(--green-soft);
+      border-color: var(--green-border);
+      color: var(--green-text);
+    }
     .pill-up .pill-dot { background: var(--green); }
-    .pill-down { background: var(--red-soft); color: #f87171; }
+
+    .pill-down {
+      background: var(--red-soft);
+      border-color: var(--red-border);
+      color: var(--red-text);
+    }
     .pill-down .pill-dot { background: var(--red); }
-    .pill-paused { background: var(--zinc-soft); color: var(--text-secondary); }
+
+    .pill-paused {
+      background: var(--zinc-soft);
+      border-color: var(--border);
+      color: var(--text-secondary);
+    }
     .pill-paused .pill-dot { background: var(--text-muted); }
-    .pill-pending { background: var(--amber-soft); color: #fbbf24; }
+
+    .pill-pending {
+      background: var(--amber-soft);
+      border-color: var(--amber-border);
+      color: var(--amber-text);
+    }
     .pill-pending .pill-dot { background: var(--amber); }
 
     /* 90-day Uptime Bars */
@@ -263,13 +476,14 @@
 
     .uptime-bar {
       flex: 1;
-      min-width: 2px;
+      min-width: 1px;
       border-radius: 2px;
       cursor: crosshair;
-      transition: transform 0.1s ease, opacity 0.1s ease;
+      transition: transform 0.12s ease, opacity 0.12s ease;
     }
 
-    .uptime-bar:hover {
+    .uptime-bar:hover,
+    .uptime-bar:focus-visible {
       transform: scaleY(1.2);
       opacity: 0.9;
     }
@@ -277,7 +491,7 @@
     .bar-up { background: var(--green); }
     .bar-degraded { background: var(--amber); }
     .bar-down { background: var(--red); }
-    .bar-no_data { background: #27272f; }
+    .bar-no_data { background: var(--bar-empty); }
 
     .bar-footer {
       display: flex;
@@ -285,14 +499,64 @@
       font-size: 11px;
       color: var(--text-muted);
       margin-top: 6px;
+      font-variant-numeric: tabular-nums;
     }
 
-    /* Incidents */
+    /* Incident Timeline Grouped by Day */
     .incidents-list {
       display: flex;
       flex-direction: column;
-      gap: 10px;
+      gap: 18px;
       margin-bottom: 32px;
+    }
+
+    .timeline-day {
+      position: relative;
+      padding-left: 22px;
+    }
+
+    .timeline-day::before {
+      content: "";
+      position: absolute;
+      left: 5px;
+      top: 14px;
+      bottom: 4px;
+      width: 1px;
+      background: var(--border);
+    }
+
+    .timeline-day-head {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .timeline-node {
+      position: absolute;
+      left: -21px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--bg-surface);
+      border: 2px solid var(--border-strong);
+    }
+
+    .timeline-day-date {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-primary);
+      letter-spacing: -0.01em;
+    }
+
+    .timeline-day-items {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
     }
 
     .incident-card {
@@ -311,10 +575,92 @@
       margin-bottom: 6px;
     }
 
+    .incident-title-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      min-width: 0;
+    }
+
+    .incident-monitor {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .incident-summary {
+      margin: 0 0 8px;
+      font-size: 13px;
+      color: var(--text-secondary);
+      word-break: break-word;
+    }
+
     .incident-meta {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
       font-size: 12px;
       color: var(--text-muted);
       font-family: var(--font-mono);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Skeleton Loader */
+    .skeleton-shell {
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    .skel {
+      background: var(--skeleton-base);
+      border-radius: var(--radius-sm);
+      animation: skelPulse 1.5s ease-in-out infinite;
+    }
+
+    @keyframes skelPulse {
+      0%, 100% { opacity: 0.55; }
+      50% { opacity: 0.95; }
+    }
+
+    .skel-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+
+    .skel-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      padding: 18px 20px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+    }
+
+    .skel-row {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .skel-row-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
     }
 
     /* States */
@@ -327,17 +673,23 @@
       border-radius: var(--radius);
     }
 
-    .spinner {
-      width: 26px;
-      height: 26px;
-      border: 2px solid var(--border-strong);
-      border-top-color: var(--accent);
-      border-radius: 50%;
-      animation: spin 0.7s linear infinite;
-      margin: 0 auto 12px;
+    .error-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--accent-text);
+      font-weight: 600;
+      text-decoration: none;
+      padding: 6px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
     }
 
-    @keyframes spin { to { transform: rotate(360deg); } }
+    .error-link:hover {
+      background: var(--bg-hover);
+      border-color: var(--border-strong);
+    }
 
     .footer {
       margin-top: auto;
@@ -353,10 +705,11 @@
     }
 
     .footer a {
-      color: var(--accent);
+      color: var(--accent-text);
       text-decoration: none;
       font-weight: 600;
     }
+
     .footer a:hover {
       text-decoration: underline;
     }
@@ -365,36 +718,103 @@
       position: fixed;
       z-index: 100;
       pointer-events: none;
-      background: #09090b;
+      background: var(--tooltip-bg);
       border: 1px solid var(--border-strong);
       border-radius: 6px;
       padding: 7px 10px;
       font-size: 12px;
       color: var(--text-primary);
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.75);
+      box-shadow: var(--tooltip-shadow);
       white-space: nowrap;
+      font-variant-numeric: tabular-nums;
     }
 
-    @media (max-width: 600px) {
+    @media (max-width: 640px) {
       .page-shell { padding: 20px 14px 40px; }
       .title-wrap h1 { font-size: 22px; }
+      .header-meta { width: 100%; justify-content: space-between; }
       .monitor-row { padding: 14px; }
+      .status-banner { padding: 16px; }
+      .banner-aside { width: 100%; justify-content: space-between; }
+      .uptime-summary-box { align-items: flex-start; }
+      .timeline-day { padding-left: 18px; }
+      .timeline-node { left: -17px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+      button:active,
+      .footer a:active,
+      .error-link:active,
+      .uptime-bar:hover,
+      .uptime-bar:focus-visible {
+        transform: none !important;
+      }
     }
   </style>
 </head>
 <body>
   <div class="page-shell">
-    <!-- Loading State -->
-    <div id="loading-state" class="center-box">
-      <div class="spinner"></div>
-      <div style="color: var(--text-secondary);">Loading live service status...</div>
+    <!-- Skeleton Loading State -->
+    <div id="loading-state" class="skeleton-shell" aria-busy="true" aria-label="Loading service status">
+      <div class="skel-header">
+        <div style="display:flex; flex-direction:column; gap:8px; flex:1 1 240px;">
+          <div class="skel" style="width:220px; height:30px;"></div>
+          <div class="skel" style="width:300px; max-width:100%; height:16px;"></div>
+        </div>
+        <div style="display:flex; align-items:center; gap:10px;">
+          <div class="skel" style="width:110px; height:20px;"></div>
+          <div class="skel" style="width:36px; height:36px;"></div>
+        </div>
+      </div>
+
+      <div class="skel-banner">
+        <div style="display:flex; flex-direction:column; gap:8px; flex:1 1 220px;">
+          <div class="skel" style="width:210px; height:22px;"></div>
+          <div class="skel" style="width:260px; max-width:100%; height:14px;"></div>
+        </div>
+        <div style="display:flex; align-items:center; gap:12px;">
+          <div class="skel" style="width:104px; height:48px;"></div>
+          <div class="skel" style="width:88px; height:24px;"></div>
+        </div>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:12px;">
+        <div class="skel" style="width:84px; height:14px;"></div>
+        <div class="skel-row">
+          <div class="skel-row-top">
+            <div class="skel" style="width:170px; height:20px;"></div>
+            <div class="skel" style="width:180px; height:22px;"></div>
+          </div>
+          <div class="skel" style="width:100%; height:28px;"></div>
+        </div>
+        <div class="skel-row">
+          <div class="skel-row-top">
+            <div class="skel" style="width:150px; height:20px;"></div>
+            <div class="skel" style="width:180px; height:22px;"></div>
+          </div>
+          <div class="skel" style="width:100%; height:28px;"></div>
+        </div>
+        <div class="skel-row">
+          <div class="skel-row-top">
+            <div class="skel" style="width:190px; height:20px;"></div>
+            <div class="skel" style="width:180px; height:22px;"></div>
+          </div>
+          <div class="skel" style="width:100%; height:28px;"></div>
+        </div>
+      </div>
     </div>
 
     <!-- Error / 404 State -->
     <div id="error-state" class="center-box hidden">
       <h2 id="error-title" style="margin: 0 0 8px; font-size: 20px;">Status Page Not Found</h2>
       <p id="error-message" style="margin: 0 0 18px; color: var(--text-secondary);">The requested status page does not exist or is private.</p>
-      <a href="/" style="color: var(--accent); font-weight: 600; text-decoration: none;">&larr; Return to {{APP_NAME}}</a>
+      <a href="/" class="error-link">&larr; Return to {{APP_NAME}}</a>
     </div>
 
     <!-- Loaded Content -->
@@ -404,7 +824,18 @@
           <h1><span class="accent-dot" aria-hidden="true"></span><span id="sp-title"></span></h1>
           <p id="sp-description" class="description"></p>
         </div>
-        <div id="last-updated" class="refresh-meta"></div>
+        <div class="header-meta">
+          <div id="last-updated" class="refresh-meta"></div>
+          <button type="button" id="theme-toggle-btn" class="icon-btn" aria-label="Toggle theme" title="Toggle light or dark theme">
+            <svg id="theme-icon-sun" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4"></circle>
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+            </svg>
+            <svg id="theme-icon-moon" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+            </svg>
+          </button>
+        </div>
       </header>
 
       <div id="overall-banner" class="status-banner banner-operational">
@@ -415,16 +846,26 @@
             <div id="overall-sub" class="banner-sub">All monitored services are responding normally.</div>
           </div>
         </div>
-        <span id="overall-badge" class="badge">Operational</span>
+        <div class="banner-aside">
+          <div id="overall-uptime-box" class="uptime-summary-box">
+            <span class="uptime-summary-label">90-Day Uptime</span>
+            <span id="overall-uptime-90d" class="uptime-summary-value mono">100.00%</span>
+          </div>
+          <span id="overall-badge" class="badge">Operational</span>
+        </div>
       </div>
 
       <section>
-        <h2 class="section-title">Services</h2>
+        <div class="section-head">
+          <h2 class="section-title">Services</h2>
+        </div>
         <div id="monitors-list" class="monitors-list"></div>
       </section>
 
       <section>
-        <h2 class="section-title">Recent Incidents</h2>
+        <div class="section-head">
+          <h2 class="section-title">Incident Timeline</h2>
+        </div>
         <div id="incidents-list" class="incidents-list"></div>
       </section>
     </div>
@@ -435,13 +876,14 @@
     </footer>
   </div>
 
-  <div id="floating-tooltip" class="floating-tooltip hidden"></div>
+  <div id="floating-tooltip" class="floating-tooltip hidden" role="tooltip"></div>
 
   <script>
     (() => {
       'use strict';
 
       const $ = (id) => document.getElementById(id);
+      let currentAccent = '#f97316';
 
       function escapeHtml(value) {
         if (value === null || value === undefined) return '';
@@ -459,13 +901,119 @@
           : fallback;
       }
 
+      function hexToRgb(hex) {
+        const clean = hex.replace('#', '');
+        return [
+          parseInt(clean.slice(0, 2), 16),
+          parseInt(clean.slice(2, 4), 16),
+          parseInt(clean.slice(4, 6), 16),
+        ];
+      }
+
+      function relLuminance(rgb) {
+        const parts = rgb.map((v) => {
+          const s = v / 255;
+          return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+        });
+        return 0.2126 * parts[0] + 0.7152 * parts[1] + 0.0722 * parts[2];
+      }
+
+      function contrastRatio(rgbA, rgbB) {
+        const lumA = relLuminance(rgbA);
+        const lumB = relLuminance(rgbB);
+        return (Math.max(lumA, lumB) + 0.05) / (Math.min(lumA, lumB) + 0.05);
+      }
+
+      function contrastSafeAccentText(hex, theme) {
+        const bg = theme === 'light' ? [236, 236, 239] : [9, 9, 11];
+        const rgb = hexToRgb(hex);
+        if (contrastRatio(rgb, bg) >= 4.5) return hex;
+        const target = theme === 'light' ? [24, 24, 27] : [244, 244, 245];
+        for (let step = 1; step <= 20; step++) {
+          const t = step / 20;
+          const mixed = [
+            Math.round(rgb[0] + (target[0] - rgb[0]) * t),
+            Math.round(rgb[1] + (target[1] - rgb[1]) * t),
+            Math.round(rgb[2] + (target[2] - rgb[2]) * t),
+          ];
+          if (contrastRatio(mixed, bg) >= 4.6) {
+            return '#' + mixed.map((n) => n.toString(16).padStart(2, '0')).join('');
+          }
+        }
+        return theme === 'light' ? '#18181b' : '#f4f4f5';
+      }
+
+      function getCurrentTheme() {
+        return document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+      }
+
+      function applyAccentTokens(accentHex) {
+        currentAccent = safeHexColor(accentHex, '#f97316');
+        const theme = getCurrentTheme();
+        document.documentElement.style.setProperty('--accent', currentAccent);
+        document.documentElement.style.setProperty('--accent-text', contrastSafeAccentText(currentAccent, theme));
+      }
+
+      function syncThemeUi() {
+        const theme = getCurrentTheme();
+        const sun = $('theme-icon-sun');
+        const moon = $('theme-icon-moon');
+        const btn = $('theme-toggle-btn');
+        if (sun && moon) {
+          sun.classList.toggle('hidden', theme !== 'dark');
+          moon.classList.toggle('hidden', theme !== 'light');
+        }
+        if (btn) {
+          btn.setAttribute('aria-pressed', theme === 'light' ? 'true' : 'false');
+          btn.setAttribute('title', theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme');
+        }
+        applyAccentTokens(currentAccent);
+      }
+
+      function toggleTheme() {
+        const next = getCurrentTheme() === 'dark' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', next);
+        try {
+          localStorage.setItem('pulserust_theme', next);
+        } catch (_) {}
+        syncThemeUi();
+      }
+
       function formatDateTime(iso) {
-        if (!iso) return '—';
+        if (!iso) return '-';
         const d = new Date(iso);
         if (Number.isNaN(d.getTime())) return String(iso);
         return d.toLocaleString(undefined, {
           month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
         });
+      }
+
+      function formatTimeOnly(iso) {
+        if (!iso) return '-';
+        const d = new Date(iso);
+        if (Number.isNaN(d.getTime())) return String(iso);
+        return d.toLocaleTimeString(undefined, {
+          hour: '2-digit', minute: '2-digit'
+        });
+      }
+
+      function getLocalDayInfo(iso) {
+        if (!iso) {
+          return { key: 'unknown', label: 'Unknown Date' };
+        }
+        const d = new Date(iso);
+        if (Number.isNaN(d.getTime())) {
+          return { key: String(iso), label: String(iso) };
+        }
+        const yyyy = d.getFullYear();
+        const mm = String(d.getMonth() + 1).padStart(2, '0');
+        const dd = String(d.getDate()).padStart(2, '0');
+        return {
+          key: yyyy + '-' + mm + '-' + dd,
+          label: d.toLocaleDateString(undefined, {
+            month: 'short', day: 'numeric', year: 'numeric'
+          }),
+        };
       }
 
       function extractSlug() {
@@ -508,19 +1056,118 @@
         };
       }
 
+      function computeOverallUptime(data, monitors) {
+        if (
+          data &&
+          data.overall_uptime_90d_pct !== null &&
+          data.overall_uptime_90d_pct !== undefined &&
+          Number.isFinite(Number(data.overall_uptime_90d_pct))
+        ) {
+          return Number(data.overall_uptime_90d_pct);
+        }
+        if (!Array.isArray(monitors) || monitors.length === 0) return 100.0;
+
+        let totalChecks = 0;
+        let upWeighted = 0;
+        let validSum = 0;
+        let validCount = 0;
+
+        for (const m of monitors) {
+          if (Array.isArray(m.daily_bars)) {
+            for (const b of m.daily_bars) {
+              const tc = Number(b.total_checks || 0);
+              if (tc > 0 && b.uptime_pct !== null && b.uptime_pct !== undefined) {
+                totalChecks += tc;
+                upWeighted += tc * (Number(b.uptime_pct) / 100);
+              }
+            }
+          }
+          if (m.uptime_90d_pct !== null && m.uptime_90d_pct !== undefined && Number.isFinite(Number(m.uptime_90d_pct))) {
+            validSum += Number(m.uptime_90d_pct);
+            validCount += 1;
+          }
+        }
+
+        if (totalChecks > 0) {
+          return Math.round((upWeighted / totalChecks) * 10000) / 100;
+        }
+        if (validCount > 0) {
+          return Math.round((validSum / validCount) * 100) / 100;
+        }
+        return 100.0;
+      }
+
+      function renderIncidentsTimeline(incidents) {
+        if (incidents.length === 0) {
+          return '<div class="incident-card" style="color:var(--text-secondary); text-align:center;">No incidents reported.</div>';
+        }
+
+        const groups = [];
+        const groupMap = new Map();
+        for (const inc of incidents) {
+          const day = getLocalDayInfo(inc.started_at);
+          let grp = groupMap.get(day.key);
+          if (!grp) {
+            grp = { key: day.key, label: day.label, items: [] };
+            groupMap.set(day.key, grp);
+            groups.push(grp);
+          }
+          grp.items.push(inc);
+        }
+
+        return groups.map((grp) => {
+          const countLabel = grp.items.length === 1 ? '1 incident' : grp.items.length + ' incidents';
+          const itemsHtml = grp.items.map((inc) => {
+            const resolved = Boolean(inc.resolved_at);
+            const kindLabel = inc.kind === 'content_change'
+              ? 'Web Change'
+              : (inc.kind === 'ssl_expiry' ? 'SSL Expiry' : 'Downtime');
+            const startedText = formatTimeOnly(inc.started_at);
+            const resolvedText = inc.resolved_at ? formatDateTime(inc.resolved_at) : null;
+
+            return '<article class="incident-card">' +
+              '<div class="incident-top">' +
+                '<div class="incident-title-group">' +
+                  '<span class="badge">' + escapeHtml(kindLabel) + '</span>' +
+                  '<strong class="incident-monitor">' + escapeHtml(inc.monitor_name) + '</strong>' +
+                '</div>' +
+                '<span class="pill ' + (resolved ? 'pill-up' : 'pill-down') + '"><span class="pill-dot"></span>' + (resolved ? 'Resolved' : 'Ongoing') + '</span>' +
+              '</div>' +
+              '<p class="incident-summary">' + escapeHtml(inc.summary) + '</p>' +
+              '<div class="incident-meta">' +
+                '<span>Started: ' + escapeHtml(startedText) + '</span>' +
+                (resolvedText ? ('<span>Resolved: ' + escapeHtml(resolvedText) + '</span>') : '<span>Status: Active</span>') +
+              '</div>' +
+            '</article>';
+          }).join('');
+
+          return '<div class="timeline-day" data-day="' + escapeHtml(grp.key) + '">' +
+            '<div class="timeline-day-head">' +
+              '<span class="timeline-node" aria-hidden="true"></span>' +
+              '<h3 class="timeline-day-date">' + escapeHtml(grp.label) + '</h3>' +
+              '<span class="badge mono">' + escapeHtml(countLabel) + '</span>' +
+            '</div>' +
+            '<div class="timeline-day-items">' + itemsHtml + '</div>' +
+          '</div>';
+        }).join('');
+      }
+
       function renderStatusPage(data) {
         const appName = data.app_name || 'PulseRust';
         const sp = data.status_page || {};
-        const accent = safeHexColor(sp.custom_accent, '#f97316');
-        document.documentElement.style.setProperty('--accent', accent);
+        applyAccentTokens(sp.custom_accent || '#f97316');
 
-        document.title = (sp.title || 'Service Status') + ' — ' + appName;
+        document.title = (sp.title || 'Service Status') + ' - ' + appName;
         $('sp-title').textContent = sp.title || 'Service Status';
         $('sp-description').textContent = sp.description || '';
         $('sp-description').classList.toggle('hidden', !sp.description);
         $('last-updated').textContent = 'Updated ' + new Date().toLocaleTimeString();
 
         $('powered-by').innerHTML = 'Powered by <a href="/">' + escapeHtml(appName) + '</a>';
+
+        const monitors = Array.isArray(data.monitors) ? data.monitors : [];
+        const overallUptime = computeOverallUptime(data, monitors);
+        $('overall-uptime-90d').textContent = overallUptime.toFixed(2) + '%';
 
         const bc = bannerConfig(data.overall_status);
         const bannerEl = $('overall-banner');
@@ -529,7 +1176,6 @@
         $('overall-sub').textContent = bc.sub;
         $('overall-badge').textContent = bc.badge;
 
-        const monitors = Array.isArray(data.monitors) ? data.monitors : [];
         if (monitors.length === 0) {
           $('monitors-list').innerHTML = '<div class="monitor-row" style="color:var(--text-secondary); text-align:center;">No monitors are attached to this status page yet.</div>';
         } else {
@@ -540,7 +1186,7 @@
               : 'No data';
             const latencyStr = (m.last_latency_ms !== null && m.last_latency_ms !== undefined)
               ? (m.last_latency_ms + ' ms')
-              : '—';
+              : '-';
 
             const bars = Array.isArray(m.daily_bars) ? m.daily_bars : [];
             const barsHtml = bars.length === 0
@@ -550,7 +1196,9 @@
                   const pctText = (b.uptime_pct !== null && b.uptime_pct !== undefined)
                     ? (Number(b.uptime_pct).toFixed(2) + '%')
                     : 'No data';
-                  return '<div class="uptime-bar bar-' + bSt + ' js-uptime-bar" data-date="' + escapeHtml(b.date) + '" data-pct="' + escapeHtml(pctText) + '" data-checks="' + escapeHtml(b.total_checks ?? 0) + '"></div>';
+                  const checksVal = b.total_checks ?? 0;
+                  const ariaLabel = b.date + ': ' + pctText + ', ' + checksVal + ' checks';
+                  return '<div class="uptime-bar bar-' + bSt + ' js-uptime-bar" tabindex="0" role="img" aria-label="' + escapeHtml(ariaLabel) + '" data-date="' + escapeHtml(b.date) + '" data-pct="' + escapeHtml(pctText) + '" data-checks="' + escapeHtml(checksVal) + '"></div>';
                 }).join('') + '</div>' +
                 '<div class="bar-footer"><span>' + escapeHtml(bars[0].date) + '</span><span>90 days</span><span>' + escapeHtml(bars[bars.length - 1].date) + '</span></div>';
 
@@ -572,28 +1220,7 @@
         }
 
         const incidents = Array.isArray(data.incidents) ? data.incidents : [];
-        if (incidents.length === 0) {
-          $('incidents-list').innerHTML = '<div class="incident-card" style="color:var(--text-secondary); text-align:center;">No incidents reported.</div>';
-        } else {
-          $('incidents-list').innerHTML = incidents.map((inc) => {
-            const resolved = Boolean(inc.resolved_at);
-            const kindLabel = inc.kind === 'content_change'
-              ? 'Web Change'
-              : (inc.kind === 'ssl_expiry' ? 'SSL Expiry' : 'Downtime');
-            return '<article class="incident-card">' +
-              '<div class="incident-top">' +
-                '<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">' +
-                  '<span class="badge">' + escapeHtml(kindLabel) + '</span>' +
-                  '<strong>' + escapeHtml(inc.monitor_name) + '</strong>' +
-                  '<span style="color:var(--text-secondary);">— ' + escapeHtml(inc.summary) + '</span>' +
-                '</div>' +
-                '<span class="pill ' + (resolved ? 'pill-up' : 'pill-down') + '"><span class="pill-dot"></span>' + (resolved ? 'Resolved' : 'Ongoing') + '</span>' +
-              '</div>' +
-              '<div class="incident-meta">Started: ' + escapeHtml(formatDateTime(inc.started_at)) +
-                (inc.resolved_at ? (' • Resolved: ' + escapeHtml(formatDateTime(inc.resolved_at))) : '') + '</div>' +
-            '</article>';
-          }).join('');
-        }
+        $('incidents-list').innerHTML = renderIncidentsTimeline(incidents);
 
         $('loading-state').classList.add('hidden');
         $('error-state').classList.add('hidden');
@@ -630,20 +1257,47 @@
         }
       }
 
-      // Hover tooltips for 90-day bars
+      // Theme toggle wiring
+      syncThemeUi();
+      const themeBtn = $('theme-toggle-btn');
+      if (themeBtn) {
+        themeBtn.addEventListener('click', toggleTheme);
+      }
+
+      // Hover and focus tooltips for 90-day bars
       const tooltip = $('floating-tooltip');
+      function showBarTooltip(bar, rectOrCoords) {
+        tooltip.textContent = bar.dataset.date + ': ' + bar.dataset.pct + ' (' + bar.dataset.checks + ' checks)';
+        tooltip.classList.remove('hidden');
+        if (rectOrCoords) {
+          tooltip.style.left = Math.max(8, Math.min(rectOrCoords.x, window.innerWidth - 240)) + 'px';
+          tooltip.style.top = Math.max(8, rectOrCoords.y) + 'px';
+        }
+      }
+
       document.addEventListener('mouseover', (e) => {
         const bar = e.target.closest('.js-uptime-bar');
         if (!bar) return;
-        tooltip.textContent = bar.dataset.date + ' • ' + bar.dataset.pct + ' (' + bar.dataset.checks + ' checks)';
-        tooltip.classList.remove('hidden');
+        showBarTooltip(bar, { x: e.clientX + 12, y: e.clientY - 38 });
       });
       document.addEventListener('mousemove', (e) => {
         if (tooltip.classList.contains('hidden')) return;
-        tooltip.style.left = Math.min(e.clientX + 12, window.innerWidth - 240) + 'px';
-        tooltip.style.top = Math.max(e.clientY - 38, 8) + 'px';
+        if (!e.target.closest('.js-uptime-bar')) return;
+        tooltip.style.left = Math.max(8, Math.min(e.clientX + 12, window.innerWidth - 240)) + 'px';
+        tooltip.style.top = Math.max(8, e.clientY - 38) + 'px';
       });
       document.addEventListener('mouseout', (e) => {
+        if (e.target.closest('.js-uptime-bar')) {
+          tooltip.classList.add('hidden');
+        }
+      });
+      document.addEventListener('focusin', (e) => {
+        const bar = e.target.closest('.js-uptime-bar');
+        if (!bar) return;
+        const r = bar.getBoundingClientRect();
+        showBarTooltip(bar, { x: r.left, y: r.top - 38 });
+      });
+      document.addEventListener('focusout', (e) => {
         if (e.target.closest('.js-uptime-bar')) {
           tooltip.classList.add('hidden');
         }

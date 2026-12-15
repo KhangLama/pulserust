@@ -90,6 +90,8 @@ pub fn build_router(state: AppState) -> Router {
             "/api/monitors/{id}/toggle",
             post(routes::monitors::toggle_monitor),
         )
+        // Incident endpoints
+        .route("/api/incidents", get(routes::incidents::list_incidents))
         // Notification channel endpoints
         .route(
             "/api/channels",

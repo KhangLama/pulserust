@@ -9,7 +9,7 @@ use crate::models::{
     now_utc_rfc3339, MonitorRow, PublicStatusIncidentDto, PublicStatusMonitorDto,
     PublicStatusPageMetaDto, PublicStatusResponseDto, StatusPageRow,
 };
-use crate::routes::{api_err, compute_daily_bars_and_uptime, ApiResult};
+use crate::routes::{api_err, compute_daily_bars_and_uptime_with_counts, ApiResult};
 use crate::scheduler::record_heartbeat_ping;
 use crate::AppState;
 
@@ -202,10 +202,15 @@ pub async fn public_status(
     .map_err(|e| api_err(StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
 
     let mut monitors = Vec::with_capacity(monitor_rows.len());
+    let mut sum_total: i64 = 0;
+    let mut sum_up: i64 = 0;
     for m in &monitor_rows {
-        let (daily_bars, uptime_90d_pct) = compute_daily_bars_and_uptime(&state.pool, &m.id)
-            .await
-            .map_err(|e| api_err(StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
+        let (daily_bars, uptime_90d_pct, mon_total, mon_up) =
+            compute_daily_bars_and_uptime_with_counts(&state.pool, &m.id)
+                .await
+                .map_err(|e| api_err(StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
+        sum_total += mon_total;
+        sum_up += mon_up;
 
         monitors.push(PublicStatusMonitorDto {
             id: m.id.clone(),
@@ -218,6 +223,12 @@ pub async fn public_status(
             daily_bars,
         });
     }
+
+    let overall_uptime_90d_pct = if sum_total == 0 {
+        100.0
+    } else {
+        ((sum_up as f64 / sum_total as f64) * 10000.0).round() / 100.0
+    };
 
     let incident_rows: Vec<PublicIncidentJoinRow> = sqlx::query_as(
         "SELECT i.id, i.monitor_id, m.name AS monitor_name, i.kind, i.summary, i.started_at, i.resolved_at \
@@ -279,6 +290,7 @@ pub async fn public_status(
             custom_accent: page.custom_accent,
         },
         overall_status: overall_status.to_string(),
+        overall_uptime_90d_pct,
         monitors,
         incidents,
     }))

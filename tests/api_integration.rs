@@ -5,7 +5,7 @@ use axum::extract::State as AxumState;
 use axum::http::{header, HeaderMap, Request, Response, StatusCode};
 use axum::routing::{get, post};
 use axum::Router;
-use chrono::Utc;
+use chrono::{Duration as ChronoDuration, SecondsFormat, Utc};
 use pulserust::config::{Config, DEFAULT_DEV_SECRET};
 use pulserust::security::verify_hmac_sha256_hex;
 use pulserust::{build_router, init_app_state};
@@ -1195,4 +1195,681 @@ async fn admin_user_management_plan_upgrade_lock_and_guardrails() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(list_after["stats"]["total_users"], 1);
     assert_eq!(list_after["stats"]["total_monitors"], 0);
+}
+
+#[tokio::test]
+async fn incidents_endpoint_auth_isolation_filters_ordering_and_diffs() {
+    let page_html = Arc::new(Mutex::new(
+        r#"<html><body><div class="price">$19.99</div></body></html>"#.to_string(),
+    ));
+    let health_ok = Arc::new(Mutex::new(true));
+
+    let mock_router = Router::new()
+        .route(
+            "/healthz",
+            get({
+                let ok_flag = health_ok.clone();
+                move || {
+                    let ok_flag = ok_flag.clone();
+                    async move {
+                        if *ok_flag.lock().await {
+                            (StatusCode::OK, "OK")
+                        } else {
+                            (StatusCode::INTERNAL_SERVER_ERROR, "DOWN")
+                        }
+                    }
+                }
+            }),
+        )
+        .route(
+            "/pricing",
+            get({
+                let st = page_html.clone();
+                move || {
+                    let st = st.clone();
+                    async move {
+                        let body = st.lock().await.clone();
+                        (
+                            StatusCode::OK,
+                            [(header::CONTENT_TYPE, "text/html")],
+                            body,
+                        )
+                    }
+                }
+            }),
+        );
+
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let mock_addr = listener.local_addr().unwrap();
+    let server_handle = tokio::spawn(async move {
+        let _ = axum::serve(listener, mock_router).await;
+    });
+
+    let cfg = make_test_config(true, true, "PulseRust");
+    let state = init_app_state(cfg).await.expect("init test app state");
+    let app = build_router(state.clone());
+
+    // 1. Unauthenticated requests return 401
+    let (status, _, _) = send_json(&app, "GET", "/api/incidents", None, None).await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+
+    let (alice_cookie, _) = register_user(&app, "inc-alice@example.com", "password123").await;
+    let (bob_cookie, _) = register_user(&app, "inc-bob@example.com", "password123").await;
+
+    // 2. Alice creates an HTTP monitor and triggers an open then resolved downtime incident
+    let (status, _, http_create) = send_json(
+        &app,
+        "POST",
+        "/api/monitors",
+        Some(("Cookie", &alice_cookie)),
+        Some(json!({
+            "name": "Alice API",
+            "monitor_type": "http",
+            "url": format!("http://{mock_addr}/healthz"),
+            "confirm_retries": 1,
+            "interval_secs": 60,
+            "check_ssl": false
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    let alice_http_id = http_create["monitor"]["id"].as_str().unwrap().to_string();
+
+    *health_ok.lock().await = false;
+    let (status, _, _) = send_json(
+        &app,
+        "POST",
+        &format!("/api/monitors/{alice_http_id}/check-now"),
+        Some(("Cookie", &alice_cookie)),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+
+    // Resolve downtime via passing check
+    *health_ok.lock().await = true;
+    let (status, _, _) = send_json(
+        &app,
+        "POST",
+        &format!("/api/monitors/{alice_http_id}/check-now"),
+        Some(("Cookie", &alice_cookie)),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+
+    // 3. Alice creates a Web-Change monitor and triggers a content_change incident with diffs
+    let (status, _, wc_create) = send_json(
+        &app,
+        "POST",
+        "/api/monitors",
+        Some(("Cookie", &alice_cookie)),
+        Some(json!({
+            "name": "Pricing Watch",
+            "monitor_type": "web_change",
+            "url": format!("http://{mock_addr}/pricing"),
+            "css_selector": ".price",
+            "interval_secs": 60,
+            "check_ssl": false
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    let alice_wc_id = wc_create["monitor"]["id"].as_str().unwrap().to_string();
+
+    // Baseline check
+    let (status, _, _) = send_json(
+        &app,
+        "POST",
+        &format!("/api/monitors/{alice_wc_id}/check-now"),
+        Some(("Cookie", &alice_cookie)),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+
+    // Mutate HTML to emit content_change incident
+    *page_html.lock().await =
+        r#"<html><body><div class="price">$24.99</div></body></html>"#.to_string();
+    let (status, _, _) = send_json(
+        &app,
+        "POST",
+        &format!("/api/monitors/{alice_wc_id}/check-now"),
+        Some(("Cookie", &alice_cookie)),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+
+    // 4. Deterministic timestamps & additional incidents (open ssl_expiry, open downtime on tie timestamp)
+    // Normalize the two API-generated incidents to known timestamps so ordering is deterministic,
+    // and insert an open ssl_expiry + an open downtime incident with identical started_at to test rowid DESC.
+    sqlx::query("UPDATE incidents SET started_at = '2026-12-10T10:00:00Z', resolved_at = '2026-12-10T10:05:00Z' WHERE monitor_id = ? AND kind = 'downtime'")
+        .bind(&alice_http_id)
+        .execute(&state.pool)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE incidents SET started_at = '2026-12-11T10:00:00Z', resolved_at = '2026-12-11T10:00:00Z' WHERE monitor_id = ? AND kind = 'content_change'")
+        .bind(&alice_wc_id)
+        .execute(&state.pool)
+        .await
+        .unwrap();
+
+    // Insert open ssl_expiry (older rowid at 2026-12-12T12:00:00Z)
+    sqlx::query(
+        "INSERT INTO incidents (id, monitor_id, kind, summary, diff_before, diff_after, started_at, resolved_at) \
+         VALUES ('inc-ssl-open', ?, 'ssl_expiry', 'Certificate expires in 5 days', NULL, NULL, '2026-12-12T12:00:00Z', NULL)",
+    )
+    .bind(&alice_http_id)
+    .execute(&state.pool)
+    .await
+    .unwrap();
+
+    // Insert open downtime (newer rowid at identical 2026-12-12T12:00:00Z)
+    sqlx::query(
+        "INSERT INTO incidents (id, monitor_id, kind, summary, diff_before, diff_after, started_at, resolved_at) \
+         VALUES ('inc-down-open', ?, 'downtime', 'HTTP 503 Service Unavailable', NULL, NULL, '2026-12-12T12:00:00Z', NULL)",
+    )
+    .bind(&alice_http_id)
+    .execute(&state.pool)
+    .await
+    .unwrap();
+
+    // 5. Bob creates his own monitor & incident to verify strict user isolation
+    let (status, _, bob_mon) = send_json(
+        &app,
+        "POST",
+        "/api/monitors",
+        Some(("Cookie", &bob_cookie)),
+        Some(json!({
+            "name": "Bob Private Service",
+            "monitor_type": "heartbeat",
+            "interval_secs": 60
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    let bob_mon_id = bob_mon["monitor"]["id"].as_str().unwrap().to_string();
+    sqlx::query(
+        "INSERT INTO incidents (id, monitor_id, kind, summary, diff_before, diff_after, started_at, resolved_at) \
+         VALUES ('inc-bob-only', ?, 'downtime', 'Heartbeat missed', NULL, NULL, '2026-12-15T00:00:00Z', NULL)",
+    )
+    .bind(&bob_mon_id)
+    .execute(&state.pool)
+    .await
+    .unwrap();
+
+    // Verify Bob only sees Bob's incident, and Alice never sees Bob's incident
+    let (status, _, bob_res) =
+        send_json(&app, "GET", "/api/incidents", Some(("Cookie", &bob_cookie)), None).await;
+    assert_eq!(status, StatusCode::OK);
+    let bob_list = bob_res["incidents"].as_array().unwrap();
+    assert_eq!(bob_list.len(), 1);
+    assert_eq!(bob_list[0]["id"], "inc-bob-only");
+    assert_eq!(bob_list[0]["monitor_name"], "Bob Private Service");
+    assert_eq!(bob_list[0]["monitor_type"], "heartbeat");
+
+    let (status, _, alice_all) =
+        send_json(&app, "GET", "/api/incidents", Some(("Cookie", &alice_cookie)), None).await;
+    assert_eq!(status, StatusCode::OK);
+    let all_list = alice_all["incidents"].as_array().unwrap();
+    assert_eq!(all_list.len(), 4);
+    assert!(!all_list.iter().any(|i| i["id"] == "inc-bob-only"));
+
+    // Verify chronological DESC ordering (`started_at DESC, rowid DESC`)
+    assert_eq!(all_list[0]["id"], "inc-down-open");
+    assert_eq!(all_list[1]["id"], "inc-ssl-open");
+    assert_eq!(all_list[2]["kind"], "content_change");
+    assert_eq!(all_list[3]["kind"], "downtime");
+
+    // Verify exact DTO fields & diff_before/diff_after on content_change
+    let wc_inc = &all_list[2];
+    assert!(wc_inc["id"].as_str().is_some());
+    assert_eq!(wc_inc["monitor_id"], alice_wc_id);
+    assert_eq!(wc_inc["monitor_name"], "Pricing Watch");
+    assert_eq!(wc_inc["monitor_type"], "web_change");
+    assert_eq!(wc_inc["kind"], "content_change");
+    assert!(wc_inc["summary"].as_str().is_some());
+    assert_eq!(wc_inc["diff_before"], "$19.99");
+    assert_eq!(wc_inc["diff_after"], "$24.99");
+    assert_eq!(wc_inc["started_at"], "2026-12-11T10:00:00Z");
+    assert_eq!(wc_inc["resolved_at"], "2026-12-11T10:00:00Z");
+
+    let open_inc = &all_list[0];
+    assert_eq!(open_inc["monitor_name"], "Alice API");
+    assert_eq!(open_inc["monitor_type"], "http");
+    assert!(open_inc["diff_before"].is_null());
+    assert!(open_inc["diff_after"].is_null());
+    assert!(open_inc["resolved_at"].is_null());
+
+    // 6. Status & kind filter matrix
+    let filter_cases: &[(&str, usize, Option<&str>)] = &[
+        ("/api/incidents?status=all&kind=all", 4, None),
+        ("/api/incidents?status=open", 2, Some("inc-down-open")),
+        ("/api/incidents?status=resolved", 2, None),
+        ("/api/incidents?kind=downtime", 2, Some("inc-down-open")),
+        ("/api/incidents?kind=ssl_expiry", 1, Some("inc-ssl-open")),
+        ("/api/incidents?kind=content_change", 1, None),
+        ("/api/incidents?status=open&kind=ssl_expiry", 1, Some("inc-ssl-open")),
+        ("/api/incidents?status=resolved&kind=downtime", 1, None),
+        ("/api/incidents?status=open&kind=content_change", 0, None),
+    ];
+    for (uri, expected_len, expected_first_id) in filter_cases {
+        let (status, _, body) =
+            send_json(&app, "GET", uri, Some(("Cookie", &alice_cookie)), None).await;
+        assert_eq!(status, StatusCode::OK, "failed on {uri}: {body}");
+        let items = body["incidents"].as_array().unwrap();
+        assert_eq!(items.len(), *expected_len, "unexpected len for {uri}: {body}");
+        if let Some(first_id) = expected_first_id {
+            assert_eq!(items[0]["id"], *first_id, "unexpected first item for {uri}");
+        }
+    }
+
+    // 7. Limit clamping (limit <= 0 clamps to 1; limit=2 caps to 2; limit=500 works)
+    let (status, _, lim0) = send_json(
+        &app,
+        "GET",
+        "/api/incidents?limit=0",
+        Some(("Cookie", &alice_cookie)),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(lim0["incidents"].as_array().unwrap().len(), 1);
+    assert_eq!(lim0["incidents"][0]["id"], "inc-down-open");
+
+    let (status, _, lim2) = send_json(
+        &app,
+        "GET",
+        "/api/incidents?limit=2",
+        Some(("Cookie", &alice_cookie)),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(lim2["incidents"].as_array().unwrap().len(), 2);
+
+    let (status, _, lim500) = send_json(
+        &app,
+        "GET",
+        "/api/incidents?limit=500",
+        Some(("Cookie", &alice_cookie)),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(lim500["incidents"].as_array().unwrap().len(), 4);
+
+    // 8. Invalid status or invalid kind returns 400 Bad Request
+    for bad_uri in [
+        "/api/incidents?status=closed",
+        "/api/incidents?kind=latency",
+        "/api/incidents?status=invalid&kind=downtime",
+    ] {
+        let (status, _, body) =
+            send_json(&app, "GET", bad_uri, Some(("Cookie", &alice_cookie)), None).await;
+        assert_eq!(
+            status,
+            StatusCode::BAD_REQUEST,
+            "expected 400 for {bad_uri}, got {body}"
+        );
+    }
+
+    server_handle.abort();
+}
+
+#[tokio::test]
+async fn monitor_recent_checks_and_detail_latency_stats() {
+    let cfg = make_test_config(false, true, "PulseRust");
+    let state = init_app_state(cfg).await.expect("init test app state");
+    let app = build_router(state.clone());
+
+    let (cookie, _) = register_user(&app, "stats@example.com", "password123").await;
+    let (status, _, mon_res) = send_json(
+        &app,
+        "POST",
+        "/api/monitors",
+        Some(("Cookie", &cookie)),
+        Some(json!({
+            "name": "Stats Monitor",
+            "monitor_type": "heartbeat",
+            "interval_secs": 60
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    let mon_id = mon_res["monitor"]["id"].as_str().unwrap().to_string();
+
+    // 1. Empty state: recent_checks is [] and latency_stats has sample_count=0 with null metrics
+    let (status, _, list_empty) =
+        send_json(&app, "GET", "/api/monitors", Some(("Cookie", &cookie)), None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        list_empty["monitors"][0]["recent_checks"].as_array().unwrap().len(),
+        0
+    );
+
+    let (status, _, detail_empty) = send_json(
+        &app,
+        "GET",
+        &format!("/api/monitors/{mon_id}"),
+        Some(("Cookie", &cookie)),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(detail_empty["latency_stats"]["sample_count"], 0);
+    assert!(detail_empty["latency_stats"]["p50_ms"].is_null());
+    assert!(detail_empty["latency_stats"]["p95_ms"].is_null());
+    assert!(detail_empty["latency_stats"]["max_ms"].is_null());
+    assert!(detail_empty["latency_stats"]["min_ms"].is_null());
+
+    // 2. Insert 25 checks with non-monotonic latencies forming {10, 20, ..., 250}
+    let base_dt = Utc::now() - ChronoDuration::minutes(60);
+    let mut expected_checks: Vec<(bool, i64, String)> = Vec::with_capacity(25);
+    for i in 0..25_i64 {
+        let latency_ms = ((i * 7 + 3) % 25 + 1) * 10;
+        let is_up = i % 4 != 0;
+        let checked_at = (base_dt + ChronoDuration::seconds(i * 10))
+            .to_rfc3339_opts(SecondsFormat::Secs, true);
+        sqlx::query(
+            "INSERT INTO check_results (monitor_id, status_code, is_up, latency_ms, error_message, checked_at) \
+             VALUES (?, 200, ?, ?, NULL, ?)",
+        )
+        .bind(&mon_id)
+        .bind(if is_up { 1_i64 } else { 0_i64 })
+        .bind(latency_ms)
+        .bind(&checked_at)
+        .execute(&state.pool)
+        .await
+        .unwrap();
+        expected_checks.push((is_up, latency_ms, checked_at));
+    }
+
+    // GET /api/monitors returns last 20 checks ordered oldest -> newest, matching recent_latencies
+    let (status, _, list_25) =
+        send_json(&app, "GET", "/api/monitors", Some(("Cookie", &cookie)), None).await;
+    assert_eq!(status, StatusCode::OK);
+    let mon_dto = &list_25["monitors"][0];
+    let recent_checks = mon_dto["recent_checks"].as_array().unwrap();
+    let recent_latencies = mon_dto["recent_latencies"].as_array().unwrap();
+    assert_eq!(recent_checks.len(), 20);
+    assert_eq!(recent_latencies.len(), 20);
+
+    for (idx, (exp_up, exp_lat, exp_ts)) in expected_checks[5..25].iter().enumerate() {
+        assert_eq!(recent_checks[idx]["is_up"], *exp_up);
+        assert_eq!(recent_checks[idx]["latency_ms"], *exp_lat);
+        assert_eq!(recent_checks[idx]["checked_at"], *exp_ts);
+        assert_eq!(recent_latencies[idx], *exp_lat);
+    }
+
+    // GET /api/monitors/{id} computes nearest-rank latency_stats over all 25 checks
+    // Sorted = [10, 20, ..., 250]; n=25 => idx(0.50)=12 (130), idx(0.95)=23 (240), min=10, max=250
+    let (status, _, detail_25) = send_json(
+        &app,
+        "GET",
+        &format!("/api/monitors/{mon_id}"),
+        Some(("Cookie", &cookie)),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(detail_25["latency_stats"]["sample_count"], 25);
+    assert_eq!(detail_25["latency_stats"]["min_ms"], 10);
+    assert_eq!(detail_25["latency_stats"]["p50_ms"], 130);
+    assert_eq!(detail_25["latency_stats"]["p95_ms"], 240);
+    assert_eq!(detail_25["latency_stats"]["max_ms"], 250);
+    assert_eq!(
+        detail_25["monitor"]["recent_checks"].as_array().unwrap().len(),
+        20
+    );
+
+    // 3. Insert 30 more newer checks (total 55); detail checks & latency_stats cap at 50 newest samples
+    for i in 25..55_i64 {
+        let latency_ms = 1000 + (i - 25);
+        let checked_at = (base_dt + ChronoDuration::seconds(i * 10))
+            .to_rfc3339_opts(SecondsFormat::Secs, true);
+        sqlx::query(
+            "INSERT INTO check_results (monitor_id, status_code, is_up, latency_ms, error_message, checked_at) \
+             VALUES (?, 200, 1, ?, NULL, ?)",
+        )
+        .bind(&mon_id)
+        .bind(latency_ms)
+        .bind(&checked_at)
+        .execute(&state.pool)
+        .await
+        .unwrap();
+    }
+
+    let (status, _, detail_55) = send_json(
+        &app,
+        "GET",
+        &format!("/api/monitors/{mon_id}"),
+        Some(("Cookie", &cookie)),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(detail_55["checks"].as_array().unwrap().len(), 50);
+    assert_eq!(detail_55["latency_stats"]["sample_count"], 50);
+    assert_eq!(detail_55["latency_stats"]["max_ms"], 1029);
+}
+
+#[tokio::test]
+async fn public_status_overall_uptime_90d_pct_empty_and_weighted_aggregate() {
+    let cfg = make_test_config(false, true, "PulseRust");
+    let state = init_app_state(cfg).await.expect("init test app state");
+    let app = build_router(state.clone());
+
+    let (cookie, _) = register_user(&app, "pub-uptime@example.com", "password123").await;
+
+    let mut mon_ids = Vec::new();
+    for name in ["Edge Gateway", "Worker Queue", "Billing API", "Unattached"] {
+        let (status, _, res) = send_json(
+            &app,
+            "POST",
+            "/api/monitors",
+            Some(("Cookie", &cookie)),
+            Some(json!({
+                "name": name,
+                "monitor_type": "heartbeat",
+                "interval_secs": 60
+            })),
+        )
+        .await;
+        assert_eq!(status, StatusCode::CREATED);
+        mon_ids.push(res["monitor"]["id"].as_str().unwrap().to_string());
+    }
+    let (m1, m2, m3, m_unattached) = (&mon_ids[0], &mon_ids[1], &mon_ids[2], &mon_ids[3]);
+
+    // Create public status page with first two monitors attached
+    let (status, _, sp_res) = send_json(
+        &app,
+        "POST",
+        "/api/status-pages",
+        Some(("Cookie", &cookie)),
+        Some(json!({
+            "slug": "weighted-status",
+            "title": "Weighted Status",
+            "is_public": true,
+            "monitor_ids": [m1, m2]
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    let sp_id = sp_res["status_page"]["id"].as_str().unwrap().to_string();
+
+    // 1. 0 checks across attached monitors -> overall_uptime_90d_pct == 100.0
+    let (status, _, pub_empty) = send_json(
+        &app,
+        "GET",
+        "/api/public/status/weighted-status",
+        None,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(pub_empty["overall_uptime_90d_pct"], 100.0);
+
+    // 2. Unequal check counts:
+    //    m1: 3 up / 3 total (100.0%)
+    //    m2: 1 up / 7 total (14.29%)
+    //    weighted aggregate = (3 + 1) / (3 + 7) = 4 / 10 = 40.0%
+    //    (unweighted average would be 57.15%)
+    let now = Utc::now();
+    for idx in 0..3_i64 {
+        let ts = (now - ChronoDuration::minutes(idx + 1))
+            .to_rfc3339_opts(SecondsFormat::Secs, true);
+        sqlx::query(
+            "INSERT INTO check_results (monitor_id, status_code, is_up, latency_ms, error_message, checked_at) \
+             VALUES (?, 200, 1, 20, NULL, ?)",
+        )
+        .bind(m1)
+        .bind(&ts)
+        .execute(&state.pool)
+        .await
+        .unwrap();
+    }
+    for idx in 0..7_i64 {
+        let ts = (now - ChronoDuration::minutes(idx + 1))
+            .to_rfc3339_opts(SecondsFormat::Secs, true);
+        let is_up = if idx == 0 { 1_i64 } else { 0_i64 };
+        sqlx::query(
+            "INSERT INTO check_results (monitor_id, status_code, is_up, latency_ms, error_message, checked_at) \
+             VALUES (?, 200, ?, 35, NULL, ?)",
+        )
+        .bind(m2)
+        .bind(is_up)
+        .bind(&ts)
+        .execute(&state.pool)
+        .await
+        .unwrap();
+    }
+
+    // Insert an old (>90d) down check on m1 and a down check on unattached monitor; neither should count
+    let old_ts = (now - ChronoDuration::days(95)).to_rfc3339_opts(SecondsFormat::Secs, true);
+    sqlx::query(
+        "INSERT INTO check_results (monitor_id, status_code, is_up, latency_ms, error_message, checked_at) \
+         VALUES (?, 500, 0, 100, 'old', ?)",
+    )
+    .bind(m1)
+    .bind(&old_ts)
+    .execute(&state.pool)
+    .await
+    .unwrap();
+
+    let recent_ts = (now - ChronoDuration::minutes(2)).to_rfc3339_opts(SecondsFormat::Secs, true);
+    sqlx::query(
+        "INSERT INTO check_results (monitor_id, status_code, is_up, latency_ms, error_message, checked_at) \
+         VALUES (?, 500, 0, 100, 'unattached', ?)",
+    )
+    .bind(m_unattached)
+    .bind(&recent_ts)
+    .execute(&state.pool)
+    .await
+    .unwrap();
+
+    let (status, _, pub_weighted) = send_json(
+        &app,
+        "GET",
+        "/api/public/status/weighted-status",
+        None,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(pub_weighted["overall_uptime_90d_pct"], 40.0);
+
+    // 3. Attach m3 with 4 up checks -> total 8 up / 14 total = 57.1428... -> 57.14
+    for idx in 0..4_i64 {
+        let ts = (now - ChronoDuration::minutes(idx + 1))
+            .to_rfc3339_opts(SecondsFormat::Secs, true);
+        sqlx::query(
+            "INSERT INTO check_results (monitor_id, status_code, is_up, latency_ms, error_message, checked_at) \
+             VALUES (?, 200, 1, 15, NULL, ?)",
+        )
+        .bind(m3)
+        .bind(&ts)
+        .execute(&state.pool)
+        .await
+        .unwrap();
+    }
+    let (status, _, _) = send_json(
+        &app,
+        "PATCH",
+        &format!("/api/status-pages/{sp_id}"),
+        Some(("Cookie", &cookie)),
+        Some(json!({ "monitor_ids": [m1, m2, m3] })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+
+    let (status, _, pub_rounded) = send_json(
+        &app,
+        "GET",
+        "/api/public/status/weighted-status",
+        None,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(pub_rounded["overall_uptime_90d_pct"], 57.14);
+}
+
+#[tokio::test]
+async fn ui_light_contrast_tokens_and_static_invariants_regression() {
+    let app = setup_app(false, true, "PulseRust").await;
+
+    for uri in ["/", "/status/regression-check"] {
+        let (status, _, bytes) = send_req(
+            &app,
+            Request::builder().uri(uri).body(Body::empty()).unwrap(),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "expected 200 on {uri}");
+        let html = String::from_utf8(bytes).expect("valid UTF-8 HTML");
+        let lower = html.to_ascii_lowercase();
+
+        // 1. Zero em-dash (U+2014) and zero en-dash (U+2013)
+        assert!(!html.contains('\u{2014}'), "unexpected U+2014 em-dash in {uri}");
+        assert!(!html.contains('\u{2013}'), "unexpected U+2013 en-dash in {uri}");
+
+        // 2. Zero .spinner definitions and zero pure #000000 / #ffffff
+        assert!(!lower.contains(".spinner"), "unexpected .spinner class in {uri}");
+        assert!(!lower.contains("#000000"), "unexpected pure #000000 in {uri}");
+        assert!(!lower.contains("#ffffff"), "unexpected pure #ffffff in {uri}");
+
+        // 3. Light mode WCAG AA contrast tokens present; old low-contrast tokens absent
+        for expected_token in [
+            "--accent-text: #9a3412",
+            "--green-text: #166534",
+            "--amber-text: #92400e",
+            "--red-text: #991b1b",
+        ] {
+            assert!(
+                lower.contains(expected_token),
+                "missing light-mode contrast token '{expected_token}' in {uri}"
+            );
+        }
+        for legacy_low_contrast in ["#15803d", "#b45309", "#c2410c", "#b91c1c"] {
+            assert!(
+                !lower.contains(legacy_low_contrast),
+                "found legacy low-contrast color '{legacy_low_contrast}' in {uri}"
+            );
+        }
+
+        // 4. Accessibility, motion, and theme hooks present
+        for required_hook in [
+            ":focus-visible",
+            ":active",
+            "prefers-reduced-motion",
+            "prefers-color-scheme",
+            "pulserust_theme",
+        ] {
+            assert!(
+                html.contains(required_hook),
+                "missing required hook '{required_hook}' in {uri}"
+            );
+        }
+    }
 }
