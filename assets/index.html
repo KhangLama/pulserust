@@ -1,0 +1,2541 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{APP_NAME}} — Uptime, SSL &amp; Web-Change Monitoring</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23f97316'/%3E%3Cpolyline points='20 12 17 12 14.5 19 9.5 5 7 12 4 12' fill='none' stroke='%2309090b' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg-base: #09090b;
+      --bg-surface: #111115;
+      --bg-elevated: #18181d;
+      --bg-hover: #202027;
+      --border: #27272f;
+      --border-strong: #3a3a46;
+      --text-primary: #f4f4f5;
+      --text-secondary: #a1a1aa;
+      --text-muted: #71717a;
+      --accent: #f97316;
+      --accent-hover: #ea580c;
+      --accent-soft: rgba(249, 115, 22, 0.14);
+      --green: #22c55e;
+      --green-soft: rgba(34, 197, 94, 0.14);
+      --red: #ef4444;
+      --red-soft: rgba(239, 68, 68, 0.14);
+      --amber: #f59e0b;
+      --amber-soft: rgba(245, 158, 11, 0.14);
+      --blue: #3b82f6;
+      --blue-soft: rgba(59, 130, 246, 0.14);
+      --zinc-soft: rgba(113, 113, 122, 0.18);
+      --radius: 10px;
+      --radius-sm: 6px;
+      --shadow-lg: 0 20px 50px rgba(0, 0, 0, 0.65);
+      --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+    }
+
+    a {
+      color: var(--accent);
+      text-decoration: none;
+    }
+    a:hover {
+      text-decoration: underline;
+    }
+
+    button, input, select, textarea {
+      font-family: inherit;
+      font-size: inherit;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Scrollbars */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: var(--bg-base); }
+    ::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+      white-space: nowrap;
+    }
+    .btn:hover:not(:disabled) {
+      background: var(--bg-hover);
+      border-color: var(--border-strong);
+    }
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #09090b;
+      font-weight: 600;
+    }
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+    .btn-danger {
+      background: transparent;
+      border-color: rgba(239, 68, 68, 0.35);
+      color: var(--red);
+    }
+    .btn-danger:hover:not(:disabled) {
+      background: var(--red-soft);
+      border-color: var(--red);
+    }
+    .btn-sm {
+      padding: 5px 10px;
+      font-size: 12px;
+    }
+    .btn-icon {
+      padding: 6px;
+      width: 30px;
+      height: 30px;
+    }
+
+    /* Form Controls */
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+    .form-row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+    }
+    .form-row-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 12px;
+    }
+    label {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-secondary);
+    }
+    .input, select.input, textarea.input {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-base);
+      color: var(--text-primary);
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px var(--accent-soft);
+    }
+    textarea.input {
+      resize: vertical;
+      min-height: 72px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      color: var(--text-primary);
+      font-size: 13px;
+    }
+    .checkbox-row input[type="checkbox"] {
+      accent-color: var(--accent);
+      width: 15px;
+      height: 15px;
+      cursor: pointer;
+    }
+    .help-text {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    /* Alert / Error Banner */
+    .alert {
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      font-size: 13px;
+      margin-bottom: 14px;
+      border: 1px solid transparent;
+    }
+    .alert-error {
+      background: var(--red-soft);
+      border-color: rgba(239, 68, 68, 0.35);
+      color: #fca5a5;
+    }
+    .alert-success {
+      background: var(--green-soft);
+      border-color: rgba(34, 197, 94, 0.35);
+      color: #86efac;
+    }
+    .alert-info {
+      background: var(--accent-soft);
+      border-color: rgba(249, 115, 22, 0.35);
+      color: #fdba74;
+    }
+
+    /* Badges & Pills */
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      text-transform: uppercase;
+    }
+    .pill-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+    }
+    .pill-up { background: var(--green-soft); color: #4ade80; }
+    .pill-up .pill-dot { background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .pill-down { background: var(--red-soft); color: #f87171; }
+    .pill-down .pill-dot { background: var(--red); box-shadow: 0 0 8px var(--red); }
+    .pill-paused { background: var(--zinc-soft); color: var(--text-secondary); }
+    .pill-paused .pill-dot { background: var(--text-muted); }
+    .pill-pending { background: var(--amber-soft); color: #fbbf24; }
+    .pill-pending .pill-dot { background: var(--amber); }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      background: var(--bg-base);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    .badge-accent {
+      background: var(--accent-soft);
+      border-color: rgba(249, 115, 22, 0.3);
+      color: #fb923c;
+    }
+    .badge-ssl-ok {
+      background: var(--green-soft);
+      border-color: rgba(34, 197, 94, 0.25);
+      color: #4ade80;
+    }
+    .badge-ssl-warn {
+      background: var(--amber-soft);
+      border-color: rgba(245, 158, 11, 0.3);
+      color: #fbbf24;
+    }
+    .badge-ssl-crit {
+      background: var(--red-soft);
+      border-color: rgba(239, 68, 68, 0.35);
+      color: #f87171;
+    }
+
+    /* Brand Mark */
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 17px;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+    }
+    .brand-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, var(--accent), #c2410c);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #09090b;
+      box-shadow: 0 0 20px rgba(249, 115, 22, 0.25);
+      flex-shrink: 0;
+    }
+
+    /* Boot Splash */
+    .boot-screen {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      color: var(--text-secondary);
+    }
+    .spinner {
+      width: 24px;
+      height: 24px;
+      border: 2px solid var(--border-strong);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Auth Screen */
+    .auth-wrapper {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      background: radial-gradient(circle at top center, rgba(249, 115, 22, 0.08), transparent 55%);
+    }
+    .auth-card {
+      width: 100%;
+      max-width: 420px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 28px;
+      box-shadow: var(--shadow-lg);
+    }
+    .auth-header {
+      text-align: center;
+      margin-bottom: 22px;
+    }
+    .auth-header .brand {
+      justify-content: center;
+      font-size: 20px;
+      margin-bottom: 8px;
+    }
+    .auth-subtitle {
+      color: var(--text-secondary);
+      font-size: 13px;
+      margin: 0;
+    }
+    .auth-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      padding: 4px;
+      background: var(--bg-base);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      margin-bottom: 18px;
+    }
+    .auth-tab {
+      padding: 7px 12px;
+      border-radius: 4px;
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .auth-tab.active {
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.4);
+    }
+    .auth-tab:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    /* App Shell */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(9, 9, 11, 0.88);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .nav-tabs {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .nav-tab {
+      padding: 7px 12px;
+      border-radius: var(--radius-sm);
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-secondary);
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .nav-tab:hover {
+      color: var(--text-primary);
+      background: var(--bg-elevated);
+    }
+    .nav-tab.active {
+      color: var(--text-primary);
+      background: var(--bg-elevated);
+      border-color: var(--border);
+      box-shadow: inset 0 -2px 0 var(--accent);
+    }
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .poll-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-surface);
+      font-size: 12px;
+      color: var(--text-secondary);
+      cursor: pointer;
+    }
+    .poll-pill.on {
+      border-color: rgba(34, 197, 94, 0.35);
+      color: #86efac;
+    }
+    .poll-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--text-muted);
+    }
+    .poll-pill.on .poll-dot {
+      background: var(--green);
+      box-shadow: 0 0 6px var(--green);
+    }
+
+    .container {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 24px 20px 64px;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 18px;
+    }
+    .section-title {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .section-subtitle {
+      margin: 2px 0 0;
+      color: var(--text-secondary);
+      font-size: 13px;
+    }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 22px;
+    }
+    .kpi-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+    }
+    .kpi-label {
+      font-size: 12px;
+      color: var(--text-secondary);
+      margin-bottom: 6px;
+    }
+    .kpi-value {
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+    }
+    .kpi-value.green { color: var(--green); }
+    .kpi-value.red { color: var(--red); }
+    .kpi-value.accent { color: var(--accent); }
+
+    /* Monitor Cards */
+    .monitors-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+      gap: 14px;
+    }
+    .monitor-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      transition: border-color 0.15s ease;
+    }
+    .monitor-card:hover {
+      border-color: var(--border-strong);
+    }
+    .monitor-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .monitor-title-wrap {
+      min-width: 0;
+      flex: 1;
+    }
+    .monitor-name {
+      margin: 0 0 4px;
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      cursor: pointer;
+    }
+    .monitor-name:hover {
+      color: var(--accent);
+    }
+    .monitor-target {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .monitor-badges {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .monitor-metrics {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 12px;
+      background: var(--bg-base);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+    }
+    .metric-col {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+    .metric-label {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+    .metric-val {
+      font-size: 13px;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+    .sparkline-wrap {
+      width: 130px;
+      height: 32px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+    }
+    .monitor-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      padding-top: 4px;
+      border-top: 1px solid var(--border);
+    }
+
+    /* Generic Cards / Lists */
+    .panel-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    .list-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+      gap: 14px;
+    }
+    .empty-state {
+      background: var(--bg-surface);
+      border: 1px dashed var(--border-strong);
+      border-radius: var(--radius);
+      padding: 40px 20px;
+      text-align: center;
+      color: var(--text-secondary);
+    }
+    .empty-state h3 {
+      margin: 0 0 6px;
+      color: var(--text-primary);
+      font-size: 16px;
+    }
+    .empty-state p {
+      margin: 0 0 16px;
+      font-size: 13px;
+    }
+
+    /* Code Copy Box */
+    .code-box {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 10px;
+      background: var(--bg-base);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: #fdba74;
+      overflow-x: auto;
+    }
+    .code-box code {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Modal & Drawer */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .modal {
+      width: 100%;
+      max-width: 620px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      padding: 22px;
+      box-shadow: var(--shadow-lg);
+    }
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .modal-title {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 700;
+    }
+    .modal-footer {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 18px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(3px);
+      display: flex;
+      justify-content: flex-end;
+    }
+    .drawer {
+      width: 100%;
+      max-width: 780px;
+      height: 100%;
+      overflow-y: auto;
+      background: var(--bg-surface);
+      border-left: 1px solid var(--border-strong);
+      padding: 24px;
+      box-shadow: var(--shadow-lg);
+    }
+    .drawer-section {
+      margin-top: 22px;
+      padding-top: 18px;
+      border-top: 1px solid var(--border);
+    }
+    .drawer-section h4 {
+      margin: 0 0 10px;
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-secondary);
+    }
+
+    /* 90-day Uptime Bars */
+    .uptime-bars {
+      display: flex;
+      align-items: stretch;
+      gap: 2px;
+      height: 30px;
+      padding: 6px;
+      background: var(--bg-base);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      position: relative;
+    }
+    .uptime-bar {
+      flex: 1;
+      min-width: 2px;
+      border-radius: 2px;
+      cursor: crosshair;
+      transition: transform 0.1s ease, opacity 0.1s ease;
+    }
+    .uptime-bar:hover {
+      transform: scaleY(1.18);
+      opacity: 0.9;
+    }
+    .bar-up { background: var(--green); }
+    .bar-degraded { background: var(--amber); }
+    .bar-down { background: var(--red); }
+    .bar-no_data { background: #27272f; }
+
+    .uptime-legend {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 6px;
+    }
+
+    .floating-tooltip {
+      position: fixed;
+      z-index: 100;
+      pointer-events: none;
+      background: #09090b;
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      padding: 7px 10px;
+      font-size: 12px;
+      color: var(--text-primary);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.7);
+      white-space: nowrap;
+    }
+
+    /* Tables */
+    .table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: var(--bg-base);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    th, td {
+      padding: 8px 10px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+    th {
+      color: var(--text-muted);
+      font-weight: 600;
+      background: var(--bg-elevated);
+      white-space: nowrap;
+    }
+    tr:last-child td {
+      border-bottom: none;
+    }
+    .mono {
+      font-family: var(--font-mono);
+    }
+
+    /* Diff Viewer */
+    .diff-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 8px;
+    }
+    .diff-pane {
+      background: var(--bg-base);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 10px;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 180px;
+      overflow-y: auto;
+    }
+    .diff-before {
+      border-color: rgba(239, 68, 68, 0.35);
+      background: rgba(239, 68, 68, 0.05);
+      color: #fca5a5;
+    }
+    .diff-after {
+      border-color: rgba(34, 197, 94, 0.35);
+      background: rgba(34, 197, 94, 0.05);
+      color: #86efac;
+    }
+    .diff-label {
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      margin-bottom: 4px;
+      display: block;
+    }
+
+    /* Checkboxes List */
+    .checklist {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+      gap: 8px;
+      padding: 10px;
+      background: var(--bg-base);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      max-height: 150px;
+      overflow-y: auto;
+    }
+
+    /* Toast */
+    .toast-container {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      z-index: 90;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: 360px;
+    }
+    .toast {
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-strong);
+      border-left: 3px solid var(--accent);
+      border-radius: var(--radius-sm);
+      padding: 10px 14px;
+      font-size: 13px;
+      box-shadow: var(--shadow-lg);
+      animation: slideIn 0.18s ease-out;
+    }
+    .toast.success { border-left-color: var(--green); }
+    .toast.error { border-left-color: var(--red); }
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (max-width: 900px) {
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .diff-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 600px) {
+      .monitors-grid, .list-grid { grid-template-columns: 1fr; }
+      .form-row, .form-row-3 { grid-template-columns: 1fr; }
+      .topbar-inner { padding: 10px 14px; }
+      .container { padding: 16px 14px 48px; }
+      .drawer { padding: 16px; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Boot Screen -->
+  <div id="boot-screen" class="boot-screen">
+    <div class="spinner"></div>
+    <div id="boot-label">Loading {{APP_NAME}}...</div>
+  </div>
+
+  <!-- Auth View -->
+  <div id="auth-view" class="auth-wrapper hidden">
+    <div class="auth-card">
+      <div class="auth-header">
+        <div class="brand">
+          <span class="brand-icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          </span>
+          <span class="js-app-name">{{APP_NAME}}</span>
+        </div>
+        <p class="auth-subtitle">Uptime, SSL &amp; Web-Change Monitoring</p>
+      </div>
+
+      <div id="auth-tabs" class="auth-tabs">
+        <button type="button" id="tab-login" class="auth-tab active">Sign In</button>
+        <button type="button" id="tab-register" class="auth-tab">Create Account</button>
+      </div>
+
+      <div id="auth-error" class="alert alert-error hidden"></div>
+      <div id="auth-closed-note" class="alert alert-info hidden">Public registration is currently disabled by the administrator.</div>
+
+      <form id="auth-form">
+        <div class="form-group">
+          <label for="auth-email">Email Address</label>
+          <input id="auth-email" type="email" class="input" placeholder="you@company.com" required autocomplete="email" />
+        </div>
+        <div class="form-group">
+          <label for="auth-password">Password</label>
+          <input id="auth-password" type="password" class="input" placeholder="Minimum 8 characters" required minlength="8" autocomplete="current-password" />
+        </div>
+        <button type="submit" id="auth-submit" class="btn btn-primary" style="width: 100%; margin-top: 6px;">Sign In</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Main App View -->
+  <div id="app-view" class="hidden">
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand">
+          <span class="brand-icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          </span>
+          <span class="js-app-name">{{APP_NAME}}</span>
+        </div>
+
+        <nav class="nav-tabs" aria-label="Main navigation">
+          <button type="button" class="nav-tab active" data-tab="monitors">Monitors</button>
+          <button type="button" class="nav-tab" data-tab="channels">Channels</button>
+          <button type="button" class="nav-tab" data-tab="status-pages">Status Pages</button>
+          <button type="button" class="nav-tab" data-tab="settings">Settings</button>
+        </nav>
+
+        <div class="topbar-actions">
+          <button type="button" id="auto-refresh-btn" class="poll-pill on" title="Toggle 15s auto-refresh">
+            <span class="poll-dot"></span>
+            <span id="auto-refresh-label">Auto 15s</span>
+          </button>
+          <button type="button" id="manual-refresh-btn" class="btn btn-sm">Refresh</button>
+          <span id="topbar-user-email" class="help-text" style="font-size: 12px;"></span>
+          <button type="button" id="logout-btn" class="btn btn-sm">Logout</button>
+        </div>
+      </div>
+    </header>
+
+    <main class="container">
+      <!-- Monitors Tab -->
+      <section id="panel-monitors">
+        <div class="section-header">
+          <div>
+            <h1 class="section-title">Monitors</h1>
+            <p class="section-subtitle">Real-time HTTP uptime, SSL certificates, CSS web-change snapshots &amp; cron heartbeats.</p>
+          </div>
+          <button type="button" id="btn-new-monitor" class="btn btn-primary">+ New Monitor</button>
+        </div>
+
+        <div id="kpi-grid" class="kpi-grid">
+          <div class="kpi-card"><div class="kpi-label">Total Monitors</div><div id="kpi-total" class="kpi-value">0</div></div>
+          <div class="kpi-card"><div class="kpi-label">Operational (Up)</div><div id="kpi-up" class="kpi-value green">0</div></div>
+          <div class="kpi-card"><div class="kpi-label">Down</div><div id="kpi-down" class="kpi-value red">0</div></div>
+          <div class="kpi-card"><div class="kpi-label">Avg Latency</div><div id="kpi-latency" class="kpi-value accent">—</div></div>
+          <div class="kpi-card"><div class="kpi-label">Active Incidents</div><div id="kpi-incidents" class="kpi-value">0</div></div>
+        </div>
+
+        <div id="monitors-container"></div>
+      </section>
+
+      <!-- Channels Tab -->
+      <section id="panel-channels" class="hidden">
+        <div class="section-header">
+          <div>
+            <h1 class="section-title">Notification Channels</h1>
+            <p class="section-subtitle">Receive instant downtime, recovery, SSL expiry, and web-change alerts.</p>
+          </div>
+          <button type="button" id="btn-new-channel" class="btn btn-primary">+ Add Channel</button>
+        </div>
+        <div id="channels-container"></div>
+      </section>
+
+      <!-- Status Pages Tab -->
+      <section id="panel-status-pages" class="hidden">
+        <div class="section-header">
+          <div>
+            <h1 class="section-title">Public Status Pages</h1>
+            <p class="section-subtitle">Share live service health and 90-day uptime history with your customers.</p>
+          </div>
+          <button type="button" id="btn-new-status-page" class="btn btn-primary">+ New Status Page</button>
+        </div>
+        <div id="status-pages-container"></div>
+      </section>
+
+      <!-- Settings Tab -->
+      <section id="panel-settings" class="hidden">
+        <div class="section-header">
+          <div>
+            <h1 class="section-title">Account &amp; API Settings</h1>
+            <p class="section-subtitle">Inspect your plan quotas and manage programmatic API credentials.</p>
+          </div>
+        </div>
+
+        <div class="form-row">
+          <div class="panel-card">
+            <h3 style="margin: 0 0 14px; font-size: 16px;">Account &amp; Plan Quotas</h3>
+            <div class="form-group">
+              <label>Email</label>
+              <div id="settings-email" class="mono" style="font-size: 13px;">—</div>
+            </div>
+            <div class="form-group">
+              <label>Plan Tier</label>
+              <div><span id="settings-plan" class="badge badge-accent">free</span></div>
+            </div>
+            <div class="form-row-3" style="margin-top: 12px;">
+              <div>
+                <div class="metric-label">Max Monitors</div>
+                <div id="quota-max-monitors" class="metric-val">—</div>
+              </div>
+              <div>
+                <div class="metric-label">Min Interval</div>
+                <div id="quota-min-interval" class="metric-val">—</div>
+              </div>
+              <div>
+                <div class="metric-label">Raw Retention</div>
+                <div id="quota-retention" class="metric-val">—</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <h3 style="margin: 0 0 8px; font-size: 16px;">API Key</h3>
+            <p class="help-text" style="margin: 0 0 14px; font-size: 12px;">
+              Use <code class="mono">Authorization: Bearer pr_...</code> to automate monitors via REST API. Generating a new key invalidates any previous key.
+            </p>
+            <div class="form-group">
+              <label>Active Key Prefix</label>
+              <div id="settings-api-prefix" class="mono" style="font-size: 13px; color: var(--text-secondary);">None generated</div>
+            </div>
+            <button type="button" id="btn-generate-api-key" class="btn btn-primary">Generate API Key</button>
+
+            <div id="new-api-key-box" class="hidden" style="margin-top: 16px;">
+              <div class="alert alert-info" style="margin-bottom: 8px;">
+                Copy this API key now — it will never be shown in full again.
+              </div>
+              <div class="code-box">
+                <code id="new-api-key-value"></code>
+                <button type="button" id="btn-copy-api-key" class="btn btn-sm">Copy</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Monitor Create / Edit Modal -->
+  <div id="monitor-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="monitor-modal-title">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="monitor-modal-title" class="modal-title">New Monitor</h2>
+        <button type="button" id="monitor-modal-close" class="btn btn-sm">Close</button>
+      </div>
+      <div id="monitor-modal-error" class="alert alert-error hidden"></div>
+      <form id="monitor-form">
+        <input type="hidden" id="mon-id" />
+        <div class="form-row">
+          <div class="form-group">
+            <label for="mon-name">Monitor Name</label>
+            <input id="mon-name" class="input" required placeholder="Production API" />
+          </div>
+          <div class="form-group">
+            <label for="mon-type">Monitor Type</label>
+            <select id="mon-type" class="input">
+              <option value="http">HTTP / SSL Uptime</option>
+              <option value="web_change">Web-Change / CSS Selector</option>
+              <option value="heartbeat">Heartbeat / Dead-Man's Switch</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="mon-url-group" class="form-group">
+          <label for="mon-url">Target URL</label>
+          <input id="mon-url" type="url" class="input" placeholder="https://example.com/health" />
+        </div>
+
+        <!-- HTTP Specific -->
+        <div id="mon-http-fields">
+          <div class="form-row">
+            <div class="form-group">
+              <label for="mon-method">HTTP Method</label>
+              <select id="mon-method" class="input">
+                <option value="GET">GET</option>
+                <option value="HEAD">HEAD</option>
+                <option value="POST">POST</option>
+                <option value="PUT">PUT</option>
+                <option value="OPTIONS">OPTIONS</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="mon-expected-status">Expected Status</label>
+              <input id="mon-expected-status" type="number" class="input" value="200" min="0" max="599" />
+              <span class="help-text">Use 0 for any 2xx status</span>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="mon-keyword">Response Keyword (Optional)</label>
+              <input id="mon-keyword" class="input" placeholder="ok" />
+            </div>
+            <div class="form-group" style="justify-content: flex-end; padding-bottom: 6px;">
+              <label class="checkbox-row">
+                <input id="mon-keyword-invert" type="checkbox" />
+                <span>Invert keyword (fail if found)</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- SSL Inspection (HTTP & Web-Change) -->
+        <div id="mon-ssl-fields" class="form-row">
+          <div class="form-group" style="justify-content: center;">
+            <label class="checkbox-row">
+              <input id="mon-check-ssl" type="checkbox" checked />
+              <span>Inspect HTTPS TLS/SSL certificate</span>
+            </label>
+          </div>
+          <div class="form-group">
+            <label for="mon-ssl-warn">SSL Warn Days</label>
+            <input id="mon-ssl-warn" type="number" class="input" value="14" min="1" max="365" />
+          </div>
+        </div>
+
+        <!-- Web-Change Specific -->
+        <div id="mon-webchange-fields" class="hidden">
+          <div class="form-group">
+            <label for="mon-css-selector">CSS Selector (Optional)</label>
+            <input id="mon-css-selector" class="input mono" placeholder=".price-tag, #status-text (blank = full body)" />
+            <span class="help-text">Extracts normalized text from matched elements and tracks content diff changes.</span>
+          </div>
+        </div>
+
+        <!-- Headers (for HTTP / Web-Change) -->
+        <div id="mon-headers-group" class="form-group">
+          <label for="mon-headers">Custom Headers JSON (Optional)</label>
+          <textarea id="mon-headers" class="input" placeholder='{"User-Agent": "PulseRust/1.0"}'></textarea>
+        </div>
+
+        <!-- Heartbeat Specific -->
+        <div id="mon-heartbeat-fields" class="hidden">
+          <div id="mon-heartbeat-existing" class="hidden">
+            <label>Heartbeat Ping Endpoint (POST or GET)</label>
+            <div class="code-box" style="margin-top: 6px; margin-bottom: 8px;">
+              <code id="mon-heartbeat-url"></code>
+              <button type="button" id="btn-copy-modal-heartbeat-url" class="btn btn-sm">Copy URL</button>
+            </div>
+            <div class="code-box" style="margin-bottom: 12px;">
+              <code id="mon-heartbeat-curl"></code>
+              <button type="button" id="btn-copy-modal-heartbeat" class="btn btn-sm">Copy curl</button>
+            </div>
+          </div>
+          <div id="mon-heartbeat-new-note" class="alert alert-info">
+            A unique <code class="mono">/api/heartbeat/&lt;token&gt;</code> ping URL will be generated automatically once saved.
+          </div>
+        </div>
+
+        <!-- Common Timing & Retries -->
+        <div class="form-row-3">
+          <div class="form-group">
+            <label for="mon-interval">Interval (seconds)</label>
+            <input id="mon-interval" type="number" class="input" value="60" min="10" max="86400" required />
+          </div>
+          <div class="form-group">
+            <label for="mon-timeout">Timeout (ms)</label>
+            <input id="mon-timeout" type="number" class="input" value="10000" min="500" max="60000" required />
+          </div>
+          <div class="form-group">
+            <label for="mon-retries">Confirm Retries</label>
+            <input id="mon-retries" type="number" class="input" value="2" min="1" max="10" required />
+          </div>
+        </div>
+
+        <!-- Notification Channels -->
+        <div class="form-group">
+          <label>Notification Channels</label>
+          <div id="mon-channels-checklist" class="checklist"></div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" id="monitor-modal-cancel" class="btn">Cancel</button>
+          <button type="submit" id="monitor-modal-save" class="btn btn-primary">Save Monitor</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Channel Create Modal -->
+  <div id="channel-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="channel-modal-title">
+    <div class="modal" style="max-width: 500px;">
+      <div class="modal-header">
+        <h2 id="channel-modal-title" class="modal-title">Add Notification Channel</h2>
+        <button type="button" id="channel-modal-close" class="btn btn-sm">Close</button>
+      </div>
+      <div id="channel-modal-error" class="alert alert-error hidden"></div>
+      <form id="channel-form">
+        <div class="form-group">
+          <label for="ch-name">Channel Name</label>
+          <input id="ch-name" class="input" required placeholder="Ops Alerts" />
+        </div>
+        <div class="form-group">
+          <label for="ch-type">Channel Type</label>
+          <select id="ch-type" class="input">
+            <option value="telegram">Telegram Bot</option>
+            <option value="discord">Discord Webhook</option>
+            <option value="webhook">Generic Signed Webhook</option>
+          </select>
+        </div>
+
+        <div id="ch-fields-telegram">
+          <div class="form-group">
+            <label for="ch-tg-token">Bot Token</label>
+            <input id="ch-tg-token" class="input mono" placeholder="123456:ABC-DEF..." />
+          </div>
+          <div class="form-group">
+            <label for="ch-tg-chat">Chat ID</label>
+            <input id="ch-tg-chat" class="input mono" placeholder="-1001234567890" />
+          </div>
+        </div>
+
+        <div id="ch-fields-discord" class="hidden">
+          <div class="form-group">
+            <label for="ch-discord-url">Discord Webhook URL</label>
+            <input id="ch-discord-url" type="url" class="input mono" placeholder="https://discord.com/api/webhooks/..." />
+          </div>
+        </div>
+
+        <div id="ch-fields-webhook" class="hidden">
+          <div class="form-group">
+            <label for="ch-webhook-url">Webhook URL</label>
+            <input id="ch-webhook-url" type="url" class="input mono" placeholder="https://hooks.example.com/pulserust" />
+          </div>
+          <div class="form-group">
+            <label for="ch-webhook-secret">HMAC Secret (Optional)</label>
+            <input id="ch-webhook-secret" class="input mono" placeholder="Signs X-PulseRust-Signature header" />
+          </div>
+        </div>
+
+        <label class="checkbox-row">
+          <input id="ch-enabled" type="checkbox" checked />
+          <span>Channel enabled</span>
+        </label>
+
+        <div class="modal-footer">
+          <button type="button" id="channel-modal-cancel" class="btn">Cancel</button>
+          <button type="submit" id="channel-modal-save" class="btn btn-primary">Create Channel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Status Page Create / Edit Modal -->
+  <div id="status-page-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="sp-modal-title">
+    <div class="modal" style="max-width: 540px;">
+      <div class="modal-header">
+        <h2 id="sp-modal-title" class="modal-title">New Public Status Page</h2>
+        <button type="button" id="sp-modal-close" class="btn btn-sm">Close</button>
+      </div>
+      <div id="sp-modal-error" class="alert alert-error hidden"></div>
+      <form id="status-page-form">
+        <input type="hidden" id="sp-id" />
+        <div class="form-row">
+          <div class="form-group">
+            <label for="sp-title">Page Title</label>
+            <input id="sp-title" class="input" required placeholder="Acme Service Status" />
+          </div>
+          <div class="form-group">
+            <label for="sp-slug">URL Slug</label>
+            <input id="sp-slug" class="input mono" required placeholder="acme-status" pattern="[a-z0-9][a-z0-9\-]{0,62}[a-z0-9]" />
+            <span class="help-text">Lowercase letters, numbers &amp; hyphens</span>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="sp-desc">Description (Optional)</label>
+          <input id="sp-desc" class="input" placeholder="Live availability and incident history" />
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="sp-accent">Accent Color (#RRGGBB)</label>
+            <div style="display: flex; gap: 8px; align-items: center;">
+              <input id="sp-accent-picker" type="color" value="#f97316" style="width: 42px; height: 36px; border: 1px solid var(--border); background: var(--bg-base); border-radius: 6px; padding: 2px; cursor: pointer;" />
+              <input id="sp-accent" class="input mono" value="#f97316" pattern="^#[0-9a-fA-F]{6}$" required />
+            </div>
+          </div>
+          <div class="form-group" style="justify-content: flex-end; padding-bottom: 8px;">
+            <label class="checkbox-row">
+              <input id="sp-public" type="checkbox" checked />
+              <span>Publicly accessible</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Included Monitors</label>
+          <div id="sp-monitors-checklist" class="checklist"></div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" id="sp-modal-cancel" class="btn">Cancel</button>
+          <button type="submit" id="sp-modal-save" class="btn btn-primary">Save Status Page</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Monitor Detail Drawer -->
+  <div id="detail-drawer-backdrop" class="drawer-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="drawer-title">
+    <div class="drawer">
+      <div class="modal-header">
+        <div>
+          <h2 id="drawer-title" class="modal-title">Monitor Details</h2>
+          <div id="drawer-subtitle" class="help-text mono" style="margin-top: 2px;"></div>
+        </div>
+        <button type="button" id="drawer-close" class="btn btn-sm">Close</button>
+      </div>
+      <div id="drawer-body"></div>
+    </div>
+  </div>
+
+  <!-- Tooltip & Toasts -->
+  <div id="floating-tooltip" class="floating-tooltip hidden"></div>
+  <div id="toast-container" class="toast-container"></div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const state = {
+        config: { app_name: 'PulseRust', app_url: window.location.origin, allow_registration: true },
+        user: null,
+        quotas: null,
+        authMode: 'login',
+        activeTab: 'monitors',
+        monitors: [],
+        summary: { total: 0, up: 0, down: 0, paused: 0, pending: 0, avg_latency_ms: null, active_incidents: 0 },
+        channels: [],
+        statusPages: [],
+        autoRefresh: true,
+        pollTimer: null,
+        inspectedMonitorId: null,
+      };
+
+      const $ = (id) => document.getElementById(id);
+
+      function escapeHtml(value) {
+        if (value === null || value === undefined) return '';
+        return String(value)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function safeHexColor(color, fallback = '#f97316') {
+        return typeof color === 'string' && /^#[0-9a-fA-F]{6}$/.test(color.trim())
+          ? color.trim()
+          : fallback;
+      }
+
+      function sanitizeUrl(url) {
+        if (typeof url !== 'string') return '#';
+        try {
+          const parsed = new URL(url, window.location.origin);
+          if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+            return parsed.href;
+          }
+        } catch (_) {}
+        return '#';
+      }
+
+      function formatRelativeTime(iso) {
+        if (!iso) return 'Never';
+        const ts = Date.parse(iso);
+        if (Number.isNaN(ts)) return escapeHtml(iso);
+        const diffSec = Math.round((Date.now() - ts) / 1000);
+        if (diffSec < 5) return 'Just now';
+        if (diffSec < 60) return diffSec + 's ago';
+        const diffMin = Math.floor(diffSec / 60);
+        if (diffMin < 60) return diffMin + 'm ago';
+        const diffHr = Math.floor(diffMin / 60);
+        if (diffHr < 24) return diffHr + 'h ago';
+        const diffDay = Math.floor(diffHr / 24);
+        return diffDay + 'd ago';
+      }
+
+      function formatDateTime(iso) {
+        if (!iso) return '—';
+        const d = new Date(iso);
+        if (Number.isNaN(d.getTime())) return String(iso);
+        return d.toLocaleString(undefined, {
+          month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit'
+        });
+      }
+
+      function toast(message, type = 'info') {
+        const el = document.createElement('div');
+        el.className = 'toast ' + type;
+        el.textContent = message;
+        $('toast-container').appendChild(el);
+        setTimeout(() => {
+          el.remove();
+        }, 3800);
+      }
+
+      async function copyText(text, successMsg = 'Copied to clipboard') {
+        try {
+          if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(text);
+          } else {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.left = '-9999px';
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            ta.remove();
+          }
+          toast(successMsg, 'success');
+        } catch (_) {
+          toast('Could not copy automatically', 'error');
+        }
+      }
+
+      async function api(path, options = {}) {
+        const init = {
+          credentials: 'same-origin',
+          headers: { ...(options.headers || {}) },
+          method: options.method || 'GET',
+        };
+        if (options.body !== undefined) {
+          init.headers['Content-Type'] = 'application/json';
+          init.body = JSON.stringify(options.body);
+        }
+        const res = await fetch(path, init);
+        const contentType = res.headers.get('content-type') || '';
+        let data = null;
+        if (contentType.includes('application/json')) {
+          data = await res.json().catch(() => null);
+        } else {
+          const text = await res.text().catch(() => '');
+          data = text ? { error: text } : null;
+        }
+        if (!res.ok) {
+          const msg = (data && data.error) ? data.error : ('Request failed (' + res.status + ')');
+          const err = new Error(msg);
+          err.status = res.status;
+          err.data = data;
+          throw err;
+        }
+        return data;
+      }
+
+      function applyBranding() {
+        const appName = state.config.app_name || 'PulseRust';
+        document.title = appName + ' — Uptime, SSL & Web-Change Monitoring';
+        document.querySelectorAll('.js-app-name').forEach((el) => {
+          el.textContent = appName;
+        });
+      }
+
+      function setAuthMode(mode) {
+        if (mode === 'register' && state.config.allow_registration === false) {
+          mode = 'login';
+        }
+        state.authMode = mode;
+        $('tab-login').classList.toggle('active', mode === 'login');
+        $('tab-register').classList.toggle('active', mode === 'register');
+        $('auth-submit').textContent = mode === 'login' ? 'Sign In' : 'Create Account';
+        $('auth-password').setAttribute('autocomplete', mode === 'login' ? 'current-password' : 'new-password');
+        $('auth-error').classList.add('hidden');
+      }
+
+      function showAuthView() {
+        stopPolling();
+        $('boot-screen').classList.add('hidden');
+        $('app-view').classList.add('hidden');
+        $('auth-view').classList.remove('hidden');
+
+        const allowReg = state.config.allow_registration !== false;
+        $('tab-register').disabled = !allowReg;
+        $('tab-register').classList.toggle('hidden', !allowReg);
+        $('auth-tabs').style.gridTemplateColumns = allowReg ? '1fr 1fr' : '1fr';
+        $('auth-closed-note').classList.toggle('hidden', allowReg);
+        setAuthMode('login');
+      }
+
+      function showAppView() {
+        $('boot-screen').classList.add('hidden');
+        $('auth-view').classList.add('hidden');
+        $('app-view').classList.remove('hidden');
+        $('topbar-user-email').textContent = state.user ? state.user.email : '';
+        renderSettings();
+        switchTab(state.activeTab);
+        startPolling();
+      }
+
+      function startPolling() {
+        stopPolling();
+        if (!state.autoRefresh || !state.user) return;
+        state.pollTimer = setInterval(async () => {
+          if (!state.user || document.hidden) return;
+          try {
+            await loadAllData({ silent: true });
+            if (state.inspectedMonitorId && !$('detail-drawer-backdrop').classList.contains('hidden')) {
+              await loadMonitorDetail(state.inspectedMonitorId, { silent: true });
+            }
+          } catch (err) {
+            if (err && err.status === 401) {
+              state.user = null;
+              showAuthView();
+            }
+          }
+        }, 15000);
+      }
+
+      function stopPolling() {
+        if (state.pollTimer) {
+          clearInterval(state.pollTimer);
+          state.pollTimer = null;
+        }
+      }
+
+      function switchTab(tab) {
+        state.activeTab = tab;
+        document.querySelectorAll('.nav-tab').forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset.tab === tab);
+        });
+        ['monitors', 'channels', 'status-pages', 'settings'].forEach((name) => {
+          $('panel-' + name).classList.toggle('hidden', name !== tab);
+        });
+      }
+
+      async function boot() {
+        try {
+          const cfg = await api('/api/public/config').catch(() => null);
+          if (cfg && cfg.app_name) {
+            state.config = cfg;
+          }
+          applyBranding();
+
+          const me = await api('/api/auth/me').catch((err) => {
+            if (err && err.status === 401) return null;
+            return null;
+          });
+
+          if (me && me.user) {
+            state.user = me.user;
+            state.quotas = me.quotas;
+            await loadAllData({ silent: true });
+            showAppView();
+          } else {
+            showAuthView();
+          }
+        } catch (err) {
+          showAuthView();
+        }
+      }
+
+      async function loadAllData(opts = {}) {
+        const [monRes, chRes, spRes] = await Promise.all([
+          api('/api/monitors'),
+          api('/api/channels'),
+          api('/api/status-pages'),
+        ]);
+        state.monitors = Array.isArray(monRes.monitors) ? monRes.monitors : [];
+        state.summary = monRes.summary || state.summary;
+        state.channels = Array.isArray(chRes.channels) ? chRes.channels : [];
+        state.statusPages = Array.isArray(spRes.status_pages) ? spRes.status_pages : [];
+
+        renderDashboard();
+        renderChannels();
+        renderStatusPages();
+        if (!opts.silent) {
+          toast('Refreshed', 'success');
+        }
+      }
+
+      function statusPillHtml(status) {
+        const s = ['up', 'down', 'paused', 'pending'].includes(status) ? status : 'pending';
+        return '<span class="pill pill-' + s + '"><span class="pill-dot"></span>' + escapeHtml(s) + '</span>';
+      }
+
+      function monitorTypeLabel(t) {
+        if (t === 'web_change') return 'WEB CHANGE';
+        if (t === 'heartbeat') return 'HEARTBEAT';
+        return 'HTTP';
+      }
+
+      function renderSparklineSvg(latencies, status) {
+        const vals = Array.isArray(latencies) ? latencies.filter((n) => typeof n === 'number' && n >= 0) : [];
+        if (vals.length === 0) {
+          return '<svg width="120" height="28" viewBox="0 0 120 28" aria-hidden="true"><line x1="2" y1="14" x2="118" y2="14" stroke="#27272f" stroke-width="1.5" stroke-dasharray="3 3"/></svg>';
+        }
+        const w = 120;
+        const h = 28;
+        const pad = 3;
+        const min = Math.min(...vals);
+        const max = Math.max(...vals);
+        const span = Math.max(max - min, 1);
+        const stroke = status === 'down' ? '#ef4444' : (status === 'paused' ? '#71717a' : '#f97316');
+
+        if (vals.length === 1) {
+          const y = h / 2;
+          return '<svg width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" aria-hidden="true">' +
+            '<line x1="4" y1="' + y + '" x2="' + (w - 4) + '" y2="' + y + '" stroke="' + stroke + '" stroke-width="1.8" stroke-linecap="round"/>' +
+            '<circle cx="' + (w / 2) + '" cy="' + y + '" r="2.5" fill="' + stroke + '"/></svg>';
+        }
+
+        const points = vals.map((v, idx) => {
+          const x = pad + (idx / (vals.length - 1)) * (w - pad * 2);
+          const y = (h - pad) - ((v - min) / span) * (h - pad * 2);
+          return x.toFixed(1) + ',' + y.toFixed(1);
+        });
+        const areaPoints = pad + ',' + (h - pad) + ' ' + points.join(' ') + ' ' + (w - pad) + ',' + (h - pad);
+
+        return '<svg width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" aria-hidden="true">' +
+          '<polygon points="' + areaPoints + '" fill="' + stroke + '" fill-opacity="0.14"/>' +
+          '<polyline points="' + points.join(' ') + '" fill="none" stroke="' + stroke + '" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>' +
+          '</svg>';
+      }
+
+      function renderSslBadge(mon) {
+        if (mon.monitor_type === 'heartbeat' || !mon.check_ssl || mon.ssl_days_remaining === null || mon.ssl_days_remaining === undefined) {
+          return '';
+        }
+        const days = Number(mon.ssl_days_remaining);
+        const warn = Number(mon.ssl_warn_days || 14);
+        let cls = 'badge-ssl-ok';
+        if (days <= 3) cls = 'badge-ssl-crit';
+        else if (days <= warn) cls = 'badge-ssl-warn';
+        return '<span class="badge ' + cls + '" title="SSL certificate expires in ' + escapeHtml(days) + ' days">SSL ' + escapeHtml(days) + 'd</span>';
+      }
+
+      function heartbeatCommand(token) {
+        const origin = window.location.origin;
+        return 'curl -fsS -X POST ' + origin + '/api/heartbeat/' + token;
+      }
+
+      function renderDashboard() {
+        const s = state.summary || {};
+        $('kpi-total').textContent = String(s.total ?? state.monitors.length);
+        $('kpi-up').textContent = String(s.up ?? 0);
+        $('kpi-down').textContent = String(s.down ?? 0);
+        $('kpi-latency').textContent = (s.avg_latency_ms !== null && s.avg_latency_ms !== undefined)
+          ? (Math.round(s.avg_latency_ms) + ' ms')
+          : '—';
+        $('kpi-incidents').textContent = String(s.active_incidents ?? 0);
+
+        const container = $('monitors-container');
+        if (state.monitors.length === 0) {
+          container.innerHTML =
+            '<div class="empty-state">' +
+              '<h3>No monitors yet</h3>' +
+              '<p>Create your first HTTP, Web-Change, or Heartbeat monitor to start tracking uptime and SSL health.</p>' +
+              '<button type="button" class="btn btn-primary js-empty-new-mon">+ Create First Monitor</button>' +
+            '</div>';
+          return;
+        }
+
+        container.innerHTML = '<div class="monitors-grid">' + state.monitors.map((mon) => {
+          const isHeartbeat = mon.monitor_type === 'heartbeat';
+          const isPaused = mon.status === 'paused';
+          const targetDisplay = isHeartbeat
+            ? ('/api/heartbeat/' + (mon.heartbeat_token || '...'))
+            : (mon.url || '—');
+          const latencyText = (mon.last_latency_ms !== null && mon.last_latency_ms !== undefined)
+            ? (mon.last_latency_ms + ' ms')
+            : '—';
+
+          return '<article class="monitor-card" data-monitor-id="' + escapeHtml(mon.id) + '">' +
+            '<div class="monitor-top">' +
+              '<div class="monitor-title-wrap">' +
+                '<h3 class="monitor-name js-mon-inspect" data-id="' + escapeHtml(mon.id) + '" title="' + escapeHtml(mon.name) + '">' + escapeHtml(mon.name) + '</h3>' +
+                '<div class="monitor-target" title="' + escapeHtml(targetDisplay) + '">' + escapeHtml(targetDisplay) + '</div>' +
+              '</div>' +
+              statusPillHtml(mon.status) +
+            '</div>' +
+            '<div class="monitor-badges">' +
+              '<span class="badge badge-accent">' + escapeHtml(monitorTypeLabel(mon.monitor_type)) + '</span>' +
+              '<span class="badge">Every ' + escapeHtml(mon.interval_secs) + 's</span>' +
+              renderSslBadge(mon) +
+              (mon.css_selector ? '<span class="badge mono" title="CSS Selector">' + escapeHtml(mon.css_selector) + '</span>' : '') +
+            '</div>' +
+            '<div class="monitor-metrics">' +
+              '<div class="metric-col">' +
+                '<span class="metric-label">Latency</span>' +
+                '<span class="metric-val">' + escapeHtml(latencyText) + '</span>' +
+              '</div>' +
+              '<div class="metric-col">' +
+                '<span class="metric-label">Last Check</span>' +
+                '<span class="metric-val">' + escapeHtml(formatRelativeTime(mon.last_checked_at)) + '</span>' +
+              '</div>' +
+              '<div class="sparkline-wrap">' + renderSparklineSvg(mon.recent_latencies, mon.status) + '</div>' +
+            '</div>' +
+            (isHeartbeat && mon.heartbeat_token
+              ? '<div class="code-box"><code>' + escapeHtml(heartbeatCommand(mon.heartbeat_token)) + '</code>' +
+                '<button type="button" class="btn btn-sm js-copy-hb" data-token="' + escapeHtml(mon.heartbeat_token) + '">Copy</button></div>'
+              : '') +
+            '<div class="monitor-actions">' +
+              (!isHeartbeat ? '<button type="button" class="btn btn-sm js-mon-run" data-id="' + escapeHtml(mon.id) + '">Run Now</button>' : '') +
+              '<button type="button" class="btn btn-sm js-mon-toggle" data-id="' + escapeHtml(mon.id) + '">' + (isPaused ? 'Resume' : 'Pause') + '</button>' +
+              '<button type="button" class="btn btn-sm js-mon-inspect" data-id="' + escapeHtml(mon.id) + '">Inspect</button>' +
+              '<button type="button" class="btn btn-sm js-mon-edit" data-id="' + escapeHtml(mon.id) + '">Edit</button>' +
+              '<button type="button" class="btn btn-sm btn-danger js-mon-delete" data-id="' + escapeHtml(mon.id) + '" style="margin-left:auto;">Delete</button>' +
+            '</div>' +
+          '</article>';
+        }).join('') + '</div>';
+      }
+
+      function renderChannels() {
+        const container = $('channels-container');
+        if (state.channels.length === 0) {
+          container.innerHTML =
+            '<div class="empty-state">' +
+              '<h3>No notification channels</h3>' +
+              '<p>Connect Telegram, Discord, or a signed JSON Webhook to get alerted when monitors go down or change.</p>' +
+              '<button type="button" class="btn btn-primary js-empty-new-ch">+ Add Notification Channel</button>' +
+            '</div>';
+          return;
+        }
+
+        container.innerHTML = '<div class="list-grid">' + state.channels.map((ch) => {
+          const cfg = ch.config || {};
+          let targetSummary = '';
+          if (ch.channel_type === 'telegram') {
+            targetSummary = 'Chat ID: ' + (cfg.chat_id || '—');
+          } else if (ch.channel_type === 'discord') {
+            targetSummary = cfg.webhook_url || '—';
+          } else {
+            targetSummary = cfg.url || '—';
+          }
+          const enabled = Boolean(ch.enabled);
+          return '<article class="panel-card" style="margin-bottom:0; display:flex; flex-direction:column; gap:12px;">' +
+            '<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">' +
+              '<div style="min-width:0;">' +
+                '<h3 style="margin:0 0 4px; font-size:15px;">' + escapeHtml(ch.name) + '</h3>' +
+                '<div class="mono help-text" style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">' + escapeHtml(targetSummary) + '</div>' +
+              '</div>' +
+              '<span class="badge badge-accent">' + escapeHtml(ch.channel_type) + '</span>' +
+            '</div>' +
+            '<div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding-top:8px; border-top:1px solid var(--border);">' +
+              '<span class="pill ' + (enabled ? 'pill-up' : 'pill-paused') + '"><span class="pill-dot"></span>' + (enabled ? 'Enabled' : 'Disabled') + '</span>' +
+              '<div style="display:flex; gap:6px;">' +
+                '<button type="button" class="btn btn-sm js-ch-test" data-id="' + escapeHtml(ch.id) + '">Send Test</button>' +
+                '<button type="button" class="btn btn-sm btn-danger js-ch-delete" data-id="' + escapeHtml(ch.id) + '">Delete</button>' +
+              '</div>' +
+            '</div>' +
+          '</article>';
+        }).join('') + '</div>';
+      }
+
+      function renderStatusPages() {
+        const container = $('status-pages-container');
+        if (state.statusPages.length === 0) {
+          container.innerHTML =
+            '<div class="empty-state">' +
+              '<h3>No public status pages</h3>' +
+              '<p>Publish a branded status page with 90-day uptime bars and live incident feeds.</p>' +
+              '<button type="button" class="btn btn-primary js-empty-new-sp">+ Create Status Page</button>' +
+            '</div>';
+          return;
+        }
+
+        container.innerHTML = '<div class="list-grid">' + state.statusPages.map((sp) => {
+          const accent = safeHexColor(sp.custom_accent);
+          const relPath = '/status/' + encodeURIComponent(sp.slug);
+          const fullUrl = window.location.origin + relPath;
+          const monCount = Array.isArray(sp.monitor_ids) ? sp.monitor_ids.length : 0;
+
+          return '<article class="panel-card" style="margin-bottom:0; display:flex; flex-direction:column; gap:12px;">' +
+            '<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px;">' +
+              '<div style="min-width:0;">' +
+                '<h3 style="margin:0 0 4px; font-size:15px; display:flex; align-items:center; gap:8px;">' +
+                  '<span style="width:10px; height:10px; border-radius:50%; background:' + accent + '; display:inline-block; flex-shrink:0;"></span>' +
+                  '<span>' + escapeHtml(sp.title) + '</span>' +
+                '</h3>' +
+                '<div class="help-text">' + escapeHtml(sp.description || 'No description') + '</div>' +
+              '</div>' +
+              '<span class="badge">' + (sp.is_public ? 'Public' : 'Private') + '</span>' +
+            '</div>' +
+            '<div class="code-box">' +
+              '<code>' + escapeHtml(fullUrl) + '</code>' +
+              '<button type="button" class="btn btn-sm js-sp-copy" data-url="' + escapeHtml(fullUrl) + '">Copy</button>' +
+            '</div>' +
+            '<div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding-top:8px; border-top:1px solid var(--border);">' +
+              '<span class="help-text">' + escapeHtml(monCount) + ' monitor(s)</span>' +
+              '<div style="display:flex; gap:6px;">' +
+                '<a class="btn btn-sm" href="' + escapeHtml(relPath) + '" target="_blank" rel="noopener noreferrer">Open</a>' +
+                '<button type="button" class="btn btn-sm js-sp-edit" data-id="' + escapeHtml(sp.id) + '">Edit</button>' +
+                '<button type="button" class="btn btn-sm btn-danger js-sp-delete" data-id="' + escapeHtml(sp.id) + '">Delete</button>' +
+              '</div>' +
+            '</div>' +
+          '</article>';
+        }).join('') + '</div>';
+      }
+
+      function renderSettings() {
+        if (!state.user) return;
+        $('settings-email').textContent = state.user.email || '—';
+        $('settings-plan').textContent = (state.user.plan || 'free').toUpperCase();
+        $('settings-api-prefix').textContent = state.user.api_key_prefix
+          ? (state.user.api_key_prefix + '...')
+          : 'None generated';
+        const q = state.quotas || {};
+        $('quota-max-monitors').textContent = q.max_monitors !== undefined ? String(q.max_monitors) : '—';
+        $('quota-min-interval').textContent = q.min_interval_secs !== undefined ? (q.min_interval_secs + 's') : '—';
+        $('quota-retention').textContent = q.raw_retention_days !== undefined ? (q.raw_retention_days + 'd') : '—';
+      }
+
+      // --- Monitor Modal ---
+      function updateMonitorTypeFields() {
+        const t = $('mon-type').value;
+        const isHttp = t === 'http';
+        const isWebChange = t === 'web_change';
+        const isHeartbeat = t === 'heartbeat';
+
+        $('mon-url-group').classList.toggle('hidden', isHeartbeat);
+        $('mon-url').required = !isHeartbeat;
+        $('mon-http-fields').classList.toggle('hidden', !isHttp);
+        $('mon-webchange-fields').classList.toggle('hidden', !isWebChange);
+        $('mon-ssl-fields').classList.toggle('hidden', isHeartbeat);
+        $('mon-headers-group').classList.toggle('hidden', isHeartbeat);
+        $('mon-heartbeat-fields').classList.toggle('hidden', !isHeartbeat);
+      }
+
+      function renderMonitorChannelsChecklist(selectedIds = []) {
+        const selected = new Set(selectedIds);
+        const box = $('mon-channels-checklist');
+        if (state.channels.length === 0) {
+          box.innerHTML = '<span class="help-text">No notification channels configured yet.</span>';
+          return;
+        }
+        box.innerHTML = state.channels.map((ch) =>
+          '<label class="checkbox-row">' +
+            '<input type="checkbox" class="js-mon-ch-cb" value="' + escapeHtml(ch.id) + '"' + (selected.has(ch.id) ? ' checked' : '') + ' />' +
+            '<span>' + escapeHtml(ch.name) + ' <span class="help-text">(' + escapeHtml(ch.channel_type) + ')</span></span>' +
+          '</label>'
+        ).join('');
+      }
+
+      function openMonitorModal(monitor = null) {
+        $('monitor-modal-error').classList.add('hidden');
+        const isEdit = Boolean(monitor);
+        $('monitor-modal-title').textContent = isEdit ? ('Edit Monitor: ' + monitor.name) : 'New Monitor';
+        $('mon-id').value = isEdit ? monitor.id : '';
+        $('mon-name').value = isEdit ? (monitor.name || '') : '';
+        $('mon-type').value = isEdit ? (monitor.monitor_type || 'http') : 'http';
+        $('mon-type').disabled = isEdit;
+        $('mon-url').value = isEdit ? (monitor.url || '') : '';
+        $('mon-method').value = isEdit ? (monitor.method || 'GET') : 'GET';
+        $('mon-expected-status').value = isEdit ? (monitor.expected_status ?? 200) : 200;
+        $('mon-keyword').value = isEdit ? (monitor.keyword || '') : '';
+        $('mon-keyword-invert').checked = isEdit ? Boolean(monitor.keyword_invert) : false;
+        $('mon-check-ssl').checked = isEdit ? Boolean(monitor.check_ssl) : true;
+        $('mon-ssl-warn').value = isEdit ? (monitor.ssl_warn_days ?? 14) : 14;
+        $('mon-css-selector').value = isEdit ? (monitor.css_selector || '') : '';
+        $('mon-headers').value = isEdit && monitor.headers && Object.keys(monitor.headers).length > 0
+          ? JSON.stringify(monitor.headers, null, 2)
+          : '';
+        $('mon-interval').value = isEdit ? (monitor.interval_secs ?? 60) : (state.quotas ? state.quotas.min_interval_secs : 60);
+        $('mon-timeout').value = isEdit ? (monitor.timeout_ms ?? 10000) : 10000;
+        $('mon-retries').value = isEdit ? (monitor.confirm_retries ?? 2) : 2;
+
+        if (isEdit && monitor.monitor_type === 'heartbeat' && monitor.heartbeat_token) {
+          $('mon-heartbeat-existing').classList.remove('hidden');
+          $('mon-heartbeat-new-note').classList.add('hidden');
+          $('mon-heartbeat-url').textContent = window.location.origin + '/api/heartbeat/' + monitor.heartbeat_token;
+          $('mon-heartbeat-curl').textContent = heartbeatCommand(monitor.heartbeat_token);
+        } else {
+          $('mon-heartbeat-existing').classList.add('hidden');
+          $('mon-heartbeat-new-note').classList.remove('hidden');
+        }
+
+        renderMonitorChannelsChecklist(isEdit ? (monitor.channel_ids || []) : []);
+        updateMonitorTypeFields();
+        $('monitor-modal').classList.remove('hidden');
+      }
+
+      function closeMonitorModal() {
+        $('monitor-modal').classList.add('hidden');
+      }
+
+      // --- Channel Modal ---
+      function updateChannelTypeFields() {
+        const t = $('ch-type').value;
+        $('ch-fields-telegram').classList.toggle('hidden', t !== 'telegram');
+        $('ch-fields-discord').classList.toggle('hidden', t !== 'discord');
+        $('ch-fields-webhook').classList.toggle('hidden', t !== 'webhook');
+      }
+
+      function openChannelModal() {
+        $('channel-modal-error').classList.add('hidden');
+        $('channel-form').reset();
+        $('ch-enabled').checked = true;
+        updateChannelTypeFields();
+        $('channel-modal').classList.remove('hidden');
+      }
+
+      function closeChannelModal() {
+        $('channel-modal').classList.add('hidden');
+      }
+
+      // --- Status Page Modal ---
+      function renderSpMonitorsChecklist(selectedIds = []) {
+        const selected = new Set(selectedIds);
+        const box = $('sp-monitors-checklist');
+        if (state.monitors.length === 0) {
+          box.innerHTML = '<span class="help-text">No monitors created yet.</span>';
+          return;
+        }
+        box.innerHTML = state.monitors.map((m) =>
+          '<label class="checkbox-row">' +
+            '<input type="checkbox" class="js-sp-mon-cb" value="' + escapeHtml(m.id) + '"' + (selected.has(m.id) ? ' checked' : '') + ' />' +
+            '<span>' + escapeHtml(m.name) + '</span>' +
+          '</label>'
+        ).join('');
+      }
+
+      function openStatusPageModal(sp = null) {
+        $('sp-modal-error').classList.add('hidden');
+        const isEdit = Boolean(sp);
+        $('sp-modal-title').textContent = isEdit ? ('Edit Status Page: ' + sp.title) : 'New Public Status Page';
+        $('sp-id').value = isEdit ? sp.id : '';
+        $('sp-title').value = isEdit ? (sp.title || '') : '';
+        $('sp-slug').value = isEdit ? (sp.slug || '') : '';
+        $('sp-desc').value = isEdit ? (sp.description || '') : '';
+        const accent = safeHexColor(isEdit ? sp.custom_accent : '#f97316');
+        $('sp-accent').value = accent;
+        $('sp-accent-picker').value = accent;
+        $('sp-public').checked = isEdit ? Boolean(sp.is_public) : true;
+        renderSpMonitorsChecklist(isEdit ? (sp.monitor_ids || []) : []);
+        $('status-page-modal').classList.remove('hidden');
+      }
+
+      function closeStatusPageModal() {
+        $('status-page-modal').classList.add('hidden');
+      }
+
+      // --- Detail Drawer ---
+      function renderLatencyHistoryChart(checks) {
+        const items = Array.isArray(checks) ? [...checks].reverse() : [];
+        if (items.length === 0) {
+          return '<div class="help-text" style="padding:18px; text-align:center; background:var(--bg-base); border:1px solid var(--border); border-radius:var(--radius-sm);">No check samples recorded yet.</div>';
+        }
+        const w = 680;
+        const h = 150;
+        const padX = 12;
+        const padY = 16;
+        const latencies = items.map((c) => Number(c.latency_ms || 0));
+        const maxLat = Math.max(...latencies, 10);
+        const minLat = Math.min(...latencies, 0);
+        const span = Math.max(maxLat - minLat, 1);
+
+        const coords = items.map((c, idx) => {
+          const x = items.length === 1
+            ? w / 2
+            : padX + (idx / (items.length - 1)) * (w - padX * 2);
+          const y = (h - padY) - ((Number(c.latency_ms || 0) - minLat) / span) * (h - padY * 2);
+          return { x, y, c };
+        });
+
+        const poly = coords.map((p) => p.x.toFixed(1) + ',' + p.y.toFixed(1)).join(' ');
+        const area = padX + ',' + (h - padY) + ' ' + poly + ' ' + (w - padX) + ',' + (h - padY);
+        const dots = coords.map((p) => {
+          const fill = p.c.is_up ? '#f97316' : '#ef4444';
+          return '<circle cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="3" fill="' + fill + '"><title>' +
+            escapeHtml(formatDateTime(p.c.checked_at) + ' — ' + p.c.latency_ms + ' ms (' + (p.c.is_up ? 'UP' : 'DOWN') + ')') +
+            '</title></circle>';
+        }).join('');
+
+        return '<div style="background:var(--bg-base); border:1px solid var(--border); border-radius:var(--radius-sm); padding:10px;">' +
+          '<div style="display:flex; justify-content:space-between; font-size:11px; color:var(--text-muted); margin-bottom:4px;">' +
+            '<span>Max: ' + escapeHtml(maxLat) + ' ms</span>' +
+            '<span>Last ' + escapeHtml(items.length) + ' checks</span>' +
+            '<span>Min: ' + escapeHtml(minLat) + ' ms</span>' +
+          '</div>' +
+          '<svg viewBox="0 0 ' + w + ' ' + h + '" style="width:100%; height:140px; display:block;">' +
+            '<line x1="' + padX + '" y1="' + (h / 2) + '" x2="' + (w - padX) + '" y2="' + (h / 2) + '" stroke="#27272f" stroke-dasharray="4 4" stroke-width="1"/>' +
+            (coords.length > 1 ? '<polygon points="' + area + '" fill="#f97316" fill-opacity="0.12"/><polyline points="' + poly + '" fill="none" stroke="#f97316" stroke-width="2" stroke-linejoin="round"/>' : '') +
+            dots +
+          '</svg>' +
+        '</div>';
+      }
+
+      function renderDailyUptimeBars(daily) {
+        const bars = Array.isArray(daily) ? daily : [];
+        if (bars.length === 0) {
+          return '<div class="help-text">No 90-day data yet.</div>';
+        }
+        return '<div class="uptime-bars">' + bars.map((b) => {
+          const st = ['up', 'degraded', 'down', 'no_data'].includes(b.status) ? b.status : 'no_data';
+          const pct = (b.uptime_pct !== null && b.uptime_pct !== undefined) ? (Number(b.uptime_pct).toFixed(2) + '%') : 'No data';
+          return '<div class="uptime-bar bar-' + st + ' js-uptime-bar" data-date="' + escapeHtml(b.date) + '" data-pct="' + escapeHtml(pct) + '" data-checks="' + escapeHtml(b.total_checks ?? 0) + '"></div>';
+        }).join('') + '</div>' +
+        '<div class="uptime-legend"><span>' + escapeHtml(bars[0].date) + '</span><span>90 days</span><span>' + escapeHtml(bars[bars.length - 1].date) + '</span></div>';
+      }
+
+      async function loadMonitorDetail(id, opts = {}) {
+        state.inspectedMonitorId = id;
+        if (!opts.silent) {
+          $('drawer-title').textContent = 'Loading monitor...';
+          $('drawer-subtitle').textContent = '';
+          $('drawer-body').innerHTML = '<div style="padding:36px; text-align:center;"><div class="spinner" style="margin:0 auto;"></div></div>';
+          $('detail-drawer-backdrop').classList.remove('hidden');
+        }
+
+        const data = await api('/api/monitors/' + encodeURIComponent(id));
+        const mon = data.monitor;
+        const checks = Array.isArray(data.checks) ? data.checks : [];
+        const daily = Array.isArray(data.daily_uptime) ? data.daily_uptime : [];
+        const incidents = Array.isArray(data.incidents) ? data.incidents : [];
+
+        $('drawer-title').textContent = mon.name || 'Monitor';
+        $('drawer-subtitle').textContent = mon.monitor_type === 'heartbeat'
+          ? ('HEARTBEAT • /api/heartbeat/' + (mon.heartbeat_token || ''))
+          : (monitorTypeLabel(mon.monitor_type) + ' • ' + (mon.url || ''));
+
+        const hbBlock = mon.monitor_type === 'heartbeat' && mon.heartbeat_token
+          ? '<div class="code-box" style="margin-top:12px;"><code>' + escapeHtml(heartbeatCommand(mon.heartbeat_token)) + '</code>' +
+            '<button type="button" class="btn btn-sm js-copy-hb" data-token="' + escapeHtml(mon.heartbeat_token) + '">Copy</button></div>'
+          : '';
+
+        const sslBlock = (mon.check_ssl && mon.ssl_days_remaining !== null && mon.ssl_days_remaining !== undefined)
+          ? '<div style="margin-top:10px; font-size:12px; color:var(--text-secondary);">SSL Certificate: <strong>' + escapeHtml(mon.ssl_days_remaining) + ' days remaining</strong>' +
+            (mon.ssl_expires_at ? ' (expires ' + escapeHtml(formatDateTime(mon.ssl_expires_at)) + ')' : '') + '</div>'
+          : '';
+
+        const checksRows = checks.length === 0
+          ? '<tr><td colspan="4" style="text-align:center; color:var(--text-muted);">No checks recorded yet.</td></tr>'
+          : checks.slice(0, 25).map((c) => {
+              const up = Boolean(c.is_up);
+              return '<tr>' +
+                '<td class="mono">' + escapeHtml(formatDateTime(c.checked_at)) + '</td>' +
+                '<td><span class="pill ' + (up ? 'pill-up' : 'pill-down') + '">' + (up ? 'UP' : 'DOWN') + '</span></td>' +
+                '<td class="mono">' + escapeHtml(c.status_code ?? '—') + '</td>' +
+                '<td class="mono">' + escapeHtml(c.latency_ms) + ' ms' + (c.error_message ? '<div style="color:#fca5a5; font-size:11px; margin-top:2px;">' + escapeHtml(c.error_message) + '</div>' : '') + '</td>' +
+              '</tr>';
+            }).join('');
+
+        const incidentsHtml = incidents.length === 0
+          ? '<div class="help-text">No incidents recorded.</div>'
+          : incidents.map((inc) => {
+              const isResolved = Boolean(inc.resolved_at);
+              const kindBadge = inc.kind === 'content_change'
+                ? '<span class="badge badge-ssl-warn">Web Change</span>'
+                : (inc.kind === 'ssl_expiry'
+                  ? '<span class="badge badge-ssl-warn">SSL Expiry</span>'
+                  : '<span class="badge badge-ssl-crit">Downtime</span>');
+
+              const diffHtml = (inc.diff_before !== null || inc.diff_after !== null)
+                ? '<div class="diff-grid">' +
+                    '<div><span class="diff-label" style="color:#f87171;">Before</span><div class="diff-pane diff-before">' + escapeHtml(inc.diff_before || '(empty)') + '</div></div>' +
+                    '<div><span class="diff-label" style="color:#4ade80;">After</span><div class="diff-pane diff-after">' + escapeHtml(inc.diff_after || '(empty)') + '</div></div>' +
+                  '</div>'
+                : '';
+
+              return '<div class="panel-card" style="padding:12px; margin-bottom:10px;">' +
+                '<div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">' +
+                  '<div style="display:flex; align-items:center; gap:8px;">' + kindBadge + '<strong>' + escapeHtml(inc.summary) + '</strong></div>' +
+                  '<span class="pill ' + (isResolved ? 'pill-up' : 'pill-down') + '">' + (isResolved ? 'Resolved' : 'Ongoing') + '</span>' +
+                '</div>' +
+                '<div class="help-text mono" style="margin-top:6px;">Started: ' + escapeHtml(formatDateTime(inc.started_at)) +
+                  (inc.resolved_at ? (' • Resolved: ' + escapeHtml(formatDateTime(inc.resolved_at))) : '') + '</div>' +
+                diffHtml +
+              '</div>';
+            }).join('');
+
+        $('drawer-body').innerHTML =
+          '<div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">' +
+            '<div style="display:flex; align-items:center; gap:8px;">' +
+              statusPillHtml(mon.status) +
+              renderSslBadge(mon) +
+              '<span class="badge">Interval ' + escapeHtml(mon.interval_secs) + 's</span>' +
+              '<span class="badge">Retries ' + escapeHtml(mon.confirm_retries) + '</span>' +
+            '</div>' +
+            '<div style="display:flex; gap:6px;">' +
+              (mon.monitor_type !== 'heartbeat' ? '<button type="button" class="btn btn-sm btn-primary js-drawer-run" data-id="' + escapeHtml(mon.id) + '">Run Check Now</button>' : '') +
+              '<button type="button" class="btn btn-sm js-drawer-edit" data-id="' + escapeHtml(mon.id) + '">Edit</button>' +
+            '</div>' +
+          '</div>' +
+          hbBlock +
+          sslBlock +
+          '<div class="drawer-section"><h4>90-Day Uptime</h4>' + renderDailyUptimeBars(daily) + '</div>' +
+          '<div class="drawer-section"><h4>Latency History</h4>' + renderLatencyHistoryChart(checks) + '</div>' +
+          '<div class="drawer-section"><h4>Incidents &amp; Web-Change Diffs</h4>' + incidentsHtml + '</div>' +
+          '<div class="drawer-section"><h4>Recent Checks</h4>' +
+            '<div class="table-wrap"><table><thead><tr><th>Time</th><th>Status</th><th>Code</th><th>Latency / Notes</th></tr></thead><tbody>' + checksRows + '</tbody></table></div>' +
+          '</div>';
+      }
+
+      function closeDrawer() {
+        $('detail-drawer-backdrop').classList.add('hidden');
+        state.inspectedMonitorId = null;
+      }
+
+      // --- Event Listeners ---
+      $('tab-login').addEventListener('click', () => setAuthMode('login'));
+      $('tab-register').addEventListener('click', () => setAuthMode('register'));
+
+      $('auth-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        $('auth-error').classList.add('hidden');
+        const email = $('auth-email').value.trim();
+        const password = $('auth-password').value;
+        const endpoint = state.authMode === 'register' ? '/api/auth/register' : '/api/auth/login';
+        const btn = $('auth-submit');
+        btn.disabled = true;
+        try {
+          const res = await api(endpoint, { method: 'POST', body: { email, password } });
+          state.user = res.user;
+          state.quotas = res.quotas;
+          await loadAllData({ silent: true });
+          showAppView();
+          toast(state.authMode === 'register' ? 'Account created' : 'Signed in', 'success');
+        } catch (err) {
+          $('auth-error').textContent = err.message || 'Authentication failed';
+          $('auth-error').classList.remove('hidden');
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      document.querySelectorAll('.nav-tab').forEach((btn) => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+      });
+
+      $('auto-refresh-btn').addEventListener('click', () => {
+        state.autoRefresh = !state.autoRefresh;
+        $('auto-refresh-btn').classList.toggle('on', state.autoRefresh);
+        $('auto-refresh-label').textContent = state.autoRefresh ? 'Auto 15s' : 'Paused';
+        if (state.autoRefresh) startPolling();
+        else stopPolling();
+      });
+
+      $('manual-refresh-btn').addEventListener('click', async () => {
+        try {
+          await loadAllData();
+        } catch (err) {
+          toast(err.message, 'error');
+        }
+      });
+
+      $('logout-btn').addEventListener('click', async () => {
+        await api('/api/auth/logout', { method: 'POST' }).catch(() => null);
+        state.user = null;
+        state.quotas = null;
+        state.monitors = [];
+        state.channels = [];
+        state.statusPages = [];
+        closeDrawer();
+        showAuthView();
+        toast('Signed out');
+      });
+
+      // Monitor Form Events
+      $('btn-new-monitor').addEventListener('click', () => openMonitorModal(null));
+      $('mon-type').addEventListener('change', updateMonitorTypeFields);
+      $('monitor-modal-close').addEventListener('click', closeMonitorModal);
+      $('monitor-modal-cancel').addEventListener('click', closeMonitorModal);
+      $('btn-copy-modal-heartbeat-url').addEventListener('click', () => {
+        copyText($('mon-heartbeat-url').textContent, 'Heartbeat URL copied');
+      });
+      $('btn-copy-modal-heartbeat').addEventListener('click', () => {
+        copyText($('mon-heartbeat-curl').textContent, 'Heartbeat command copied');
+      });
+
+      $('monitor-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        $('monitor-modal-error').classList.add('hidden');
+        const id = $('mon-id').value;
+        const monitorType = $('mon-type').value;
+
+        let headersObj = {};
+        const rawHeaders = $('mon-headers').value.trim();
+        if (rawHeaders && monitorType !== 'heartbeat') {
+          try {
+            const parsed = JSON.parse(rawHeaders);
+            if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+              throw new Error('Headers must be a JSON object');
+            }
+            headersObj = parsed;
+          } catch (err) {
+            $('monitor-modal-error').textContent = 'Invalid Headers JSON: ' + err.message;
+            $('monitor-modal-error').classList.remove('hidden');
+            return;
+          }
+        }
+
+        const channelIds = Array.from(document.querySelectorAll('.js-mon-ch-cb:checked')).map((cb) => cb.value);
+
+        const payload = {
+          name: $('mon-name').value.trim(),
+          interval_secs: Number($('mon-interval').value),
+          timeout_ms: Number($('mon-timeout').value),
+          confirm_retries: Number($('mon-retries').value),
+          channel_ids: channelIds,
+        };
+        if (!id) {
+          payload.monitor_type = monitorType;
+        }
+        if (monitorType !== 'heartbeat') {
+          payload.url = $('mon-url').value.trim();
+          payload.headers = headersObj;
+          payload.check_ssl = $('mon-check-ssl').checked;
+          payload.ssl_warn_days = Number($('mon-ssl-warn').value || 14);
+        }
+        if (monitorType === 'http') {
+          payload.method = $('mon-method').value;
+          payload.expected_status = Number($('mon-expected-status').value);
+          payload.keyword = $('mon-keyword').value.trim() || null;
+          payload.keyword_invert = $('mon-keyword-invert').checked;
+        } else if (monitorType === 'web_change') {
+          payload.css_selector = $('mon-css-selector').value.trim() || null;
+        }
+
+        const btn = $('monitor-modal-save');
+        btn.disabled = true;
+        try {
+          const res = id
+            ? await api('/api/monitors/' + encodeURIComponent(id), { method: 'PATCH', body: payload })
+            : await api('/api/monitors', { method: 'POST', body: payload });
+          closeMonitorModal();
+          await loadAllData({ silent: true });
+          toast(id ? 'Monitor updated' : 'Monitor created', 'success');
+          if (!id && res && res.monitor && res.monitor.monitor_type === 'heartbeat') {
+            loadMonitorDetail(res.monitor.id);
+          }
+        } catch (err) {
+          $('monitor-modal-error').textContent = err.message || 'Failed to save monitor';
+          $('monitor-modal-error').classList.remove('hidden');
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      // Channel Form Events
+      $('btn-new-channel').addEventListener('click', openChannelModal);
+      $('ch-type').addEventListener('change', updateChannelTypeFields);
+      $('channel-modal-close').addEventListener('click', closeChannelModal);
+      $('channel-modal-cancel').addEventListener('click', closeChannelModal);
+
+      $('channel-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        $('channel-modal-error').classList.add('hidden');
+        const t = $('ch-type').value;
+        let config = {};
+        if (t === 'telegram') {
+          config = { bot_token: $('ch-tg-token').value.trim(), chat_id: $('ch-tg-chat').value.trim() };
+        } else if (t === 'discord') {
+          config = { webhook_url: $('ch-discord-url').value.trim() };
+        } else {
+          config = { url: $('ch-webhook-url').value.trim() };
+          const sec = $('ch-webhook-secret').value.trim();
+          if (sec) config.secret = sec;
+        }
+        const btn = $('channel-modal-save');
+        btn.disabled = true;
+        try {
+          await api('/api/channels', {
+            method: 'POST',
+            body: {
+              name: $('ch-name').value.trim(),
+              channel_type: t,
+              config,
+              enabled: $('ch-enabled').checked,
+            },
+          });
+          closeChannelModal();
+          await loadAllData({ silent: true });
+          toast('Notification channel created', 'success');
+        } catch (err) {
+          $('channel-modal-error').textContent = err.message || 'Failed to create channel';
+          $('channel-modal-error').classList.remove('hidden');
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      // Status Page Form Events
+      $('btn-new-status-page').addEventListener('click', () => openStatusPageModal(null));
+      $('sp-modal-close').addEventListener('click', closeStatusPageModal);
+      $('sp-modal-cancel').addEventListener('click', closeStatusPageModal);
+      $('sp-accent-picker').addEventListener('input', (e) => {
+        $('sp-accent').value = e.target.value;
+      });
+      $('sp-accent').addEventListener('input', (e) => {
+        const val = e.target.value.trim();
+        if (/^#[0-9a-fA-F]{6}$/.test(val)) {
+          $('sp-accent-picker').value = val;
+        }
+      });
+
+      $('status-page-form').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        $('sp-modal-error').classList.add('hidden');
+        const id = $('sp-id').value;
+        const accent = $('sp-accent').value.trim();
+        if (!/^#[0-9a-fA-F]{6}$/.test(accent)) {
+          $('sp-modal-error').textContent = 'Accent color must be a valid 6-digit hex color like #f97316';
+          $('sp-modal-error').classList.remove('hidden');
+          return;
+        }
+        const monitorIds = Array.from(document.querySelectorAll('.js-sp-mon-cb:checked')).map((cb) => cb.value);
+        const payload = {
+          title: $('sp-title').value.trim(),
+          slug: $('sp-slug').value.trim().toLowerCase(),
+          description: $('sp-desc').value.trim(),
+          custom_accent: accent,
+          is_public: $('sp-public').checked,
+          monitor_ids: monitorIds,
+        };
+        const btn = $('sp-modal-save');
+        btn.disabled = true;
+        try {
+          if (id) {
+            await api('/api/status-pages/' + encodeURIComponent(id), { method: 'PATCH', body: payload });
+          } else {
+            await api('/api/status-pages', { method: 'POST', body: payload });
+          }
+          closeStatusPageModal();
+          await loadAllData({ silent: true });
+          toast(id ? 'Status page updated' : 'Status page created', 'success');
+        } catch (err) {
+          $('sp-modal-error').textContent = err.message || 'Failed to save status page';
+          $('sp-modal-error').classList.remove('hidden');
+        } finally {
+          btn.disabled = false;
+        }
+      });
+
+      // Settings API Key
+      $('btn-generate-api-key').addEventListener('click', async () => {
+        const btn = $('btn-generate-api-key');
+        btn.disabled = true;
+        try {
+          const res = await api('/api/auth/api-key', { method: 'POST' });
+          state.user.api_key_prefix = res.api_key_prefix;
+          renderSettings();
+          $('new-api-key-value').textContent = res.api_key;
+          $('new-api-key-box').classList.remove('hidden');
+          toast('New API key generated', 'success');
+        } catch (err) {
+          toast(err.message || 'Failed to generate API key', 'error');
+        } finally {
+          btn.disabled = false;
+        }
+      });
+      $('btn-copy-api-key').addEventListener('click', () => {
+        copyText($('new-api-key-value').textContent, 'API key copied');
+      });
+
+      // Drawer Close & Esc Key
+      $('drawer-close').addEventListener('click', closeDrawer);
+      $('detail-drawer-backdrop').addEventListener('click', (e) => {
+        if (e.target === $('detail-drawer-backdrop')) closeDrawer();
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          closeMonitorModal();
+          closeChannelModal();
+          closeStatusPageModal();
+          closeDrawer();
+        }
+      });
+
+      // Delegated Actions
+      document.addEventListener('click', async (e) => {
+        const target = e.target.closest('button');
+        if (!target) {
+          const inspectTitle = e.target.closest('.js-mon-inspect');
+          if (inspectTitle && inspectTitle.dataset.id) {
+            loadMonitorDetail(inspectTitle.dataset.id).catch((err) => toast(err.message, 'error'));
+          }
+          return;
+        }
+
+        if (target.classList.contains('js-empty-new-mon')) {
+          openMonitorModal(null);
+        } else if (target.classList.contains('js-empty-new-ch')) {
+          openChannelModal();
+        } else if (target.classList.contains('js-empty-new-sp')) {
+          openStatusPageModal(null);
+        } else if (target.classList.contains('js-copy-hb')) {
+          copyText(heartbeatCommand(target.dataset.token), 'Heartbeat command copied');
+        } else if (target.classList.contains('js-mon-inspect')) {
+          loadMonitorDetail(target.dataset.id).catch((err) => toast(err.message, 'error'));
+        } else if (target.classList.contains('js-mon-edit') || target.classList.contains('js-drawer-edit')) {
+          const mon = state.monitors.find((m) => m.id === target.dataset.id);
+          if (mon) openMonitorModal(mon);
+        } else if (target.classList.contains('js-mon-run') || target.classList.contains('js-drawer-run')) {
+          target.disabled = true;
+          try {
+            await api('/api/monitors/' + encodeURIComponent(target.dataset.id) + '/check-now', { method: 'POST' });
+            await loadAllData({ silent: true });
+            if (state.inspectedMonitorId === target.dataset.id) {
+              await loadMonitorDetail(target.dataset.id, { silent: true });
+            }
+            toast('Check executed', 'success');
+          } catch (err) {
+            toast(err.message || 'Check failed', 'error');
+          } finally {
+            target.disabled = false;
+          }
+        } else if (target.classList.contains('js-mon-toggle')) {
+          target.disabled = true;
+          try {
+            await api('/api/monitors/' + encodeURIComponent(target.dataset.id) + '/toggle', { method: 'POST' });
+            await loadAllData({ silent: true });
+            toast('Monitor status updated', 'success');
+          } catch (err) {
+            toast(err.message, 'error');
+          } finally {
+            target.disabled = false;
+          }
+        } else if (target.classList.contains('js-mon-delete')) {
+          if (!window.confirm('Delete this monitor and all its check history?')) return;
+          target.disabled = true;
+          try {
+            await api('/api/monitors/' + encodeURIComponent(target.dataset.id), { method: 'DELETE' });
+            if (state.inspectedMonitorId === target.dataset.id) closeDrawer();
+            await loadAllData({ silent: true });
+            toast('Monitor deleted', 'success');
+          } catch (err) {
+            toast(err.message, 'error');
+            target.disabled = false;
+          }
+        } else if (target.classList.contains('js-ch-test')) {
+          target.disabled = true;
+          const prevText = target.textContent;
+          target.textContent = 'Sending...';
+          try {
+            await api('/api/channels/' + encodeURIComponent(target.dataset.id) + '/test', { method: 'POST' });
+            toast('Test alert delivered', 'success');
+          } catch (err) {
+            toast(err.message || 'Test delivery failed', 'error');
+          } finally {
+            target.textContent = prevText;
+            target.disabled = false;
+          }
+        } else if (target.classList.contains('js-ch-delete')) {
+          if (!window.confirm('Delete this notification channel?')) return;
+          target.disabled = true;
+          try {
+            await api('/api/channels/' + encodeURIComponent(target.dataset.id), { method: 'DELETE' });
+            await loadAllData({ silent: true });
+            toast('Channel deleted', 'success');
+          } catch (err) {
+            toast(err.message, 'error');
+            target.disabled = false;
+          }
+        } else if (target.classList.contains('js-sp-copy')) {
+          copyText(target.dataset.url, 'Status page URL copied');
+        } else if (target.classList.contains('js-sp-edit')) {
+          const sp = state.statusPages.find((p) => p.id === target.dataset.id);
+          if (sp) openStatusPageModal(sp);
+        } else if (target.classList.contains('js-sp-delete')) {
+          if (!window.confirm('Delete this public status page?')) return;
+          target.disabled = true;
+          try {
+            await api('/api/status-pages/' + encodeURIComponent(target.dataset.id), { method: 'DELETE' });
+            await loadAllData({ silent: true });
+            toast('Status page deleted', 'success');
+          } catch (err) {
+            toast(err.message, 'error');
+            target.disabled = false;
+          }
+        }
+      });
+
+      // Uptime bar tooltip
+      const tooltip = $('floating-tooltip');
+      document.addEventListener('mouseover', (e) => {
+        const bar = e.target.closest('.js-uptime-bar');
+        if (!bar) return;
+        tooltip.textContent = bar.dataset.date + ' • ' + bar.dataset.pct + ' (' + bar.dataset.checks + ' checks)';
+        tooltip.classList.remove('hidden');
+      });
+      document.addEventListener('mousemove', (e) => {
+        if (tooltip.classList.contains('hidden')) return;
+        tooltip.style.left = Math.min(e.clientX + 12, window.innerWidth - 240) + 'px';
+        tooltip.style.top = Math.max(e.clientY - 38, 8) + 'px';
+      });
+      document.addEventListener('mouseout', (e) => {
+        if (e.target.closest('.js-uptime-bar')) {
+          tooltip.classList.add('hidden');
+        }
+      });
+
+      boot();
+    })();
+  </script>
+</body>
+</html>

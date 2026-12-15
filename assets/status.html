@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Service Status — {{APP_NAME}}</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23f97316'/%3E%3Cpolyline points='20 12 17 12 14.5 19 9.5 5 7 12 4 12' fill='none' stroke='%2309090b' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg-base: #09090b;
+      --bg-surface: #111115;
+      --bg-elevated: #18181d;
+      --border: #27272f;
+      --border-strong: #3a3a46;
+      --text-primary: #f4f4f5;
+      --text-secondary: #a1a1aa;
+      --text-muted: #71717a;
+      --accent: #f97316;
+      --green: #22c55e;
+      --green-soft: rgba(34, 197, 94, 0.14);
+      --red: #ef4444;
+      --red-soft: rgba(239, 68, 68, 0.14);
+      --amber: #f59e0b;
+      --amber-soft: rgba(245, 158, 11, 0.14);
+      --zinc-soft: rgba(113, 113, 122, 0.18);
+      --radius: 12px;
+      --radius-sm: 6px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    .page-shell {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 36px 20px 56px;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+
+    .header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      margin-bottom: 24px;
+    }
+
+    .title-wrap h1 {
+      margin: 0 0 6px;
+      font-size: 26px;
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .accent-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 14px var(--accent);
+      flex-shrink: 0;
+    }
+
+    .description {
+      margin: 0;
+      color: var(--text-secondary);
+      font-size: 14px;
+    }
+
+    .refresh-meta {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      padding-top: 6px;
+    }
+
+    /* Overall Banner */
+    .status-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      padding: 18px 20px;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      margin-bottom: 28px;
+    }
+
+    .banner-operational {
+      background: linear-gradient(135deg, rgba(34, 197, 94, 0.14), rgba(17, 17, 21, 0.95));
+      border-color: rgba(34, 197, 94, 0.35);
+    }
+
+    .banner-degraded {
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.16), rgba(17, 17, 21, 0.95));
+      border-color: rgba(245, 158, 11, 0.4);
+    }
+
+    .banner-major_outage {
+      background: linear-gradient(135deg, rgba(239, 68, 68, 0.18), rgba(17, 17, 21, 0.95));
+      border-color: rgba(239, 68, 68, 0.45);
+    }
+
+    .banner-main {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .banner-indicator {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    .banner-operational .banner-indicator { background: var(--green); box-shadow: 0 0 12px var(--green); }
+    .banner-degraded .banner-indicator { background: var(--amber); box-shadow: 0 0 12px var(--amber); }
+    .banner-major_outage .banner-indicator { background: var(--red); box-shadow: 0 0 12px var(--red); }
+
+    .banner-title {
+      font-size: 17px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .banner-sub {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    /* Section */
+    .section-title {
+      margin: 0 0 12px;
+      font-size: 13px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-secondary);
+    }
+
+    /* Monitor List */
+    .monitors-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 32px;
+    }
+
+    .monitor-row {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+    }
+
+    .monitor-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    .monitor-name-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .monitor-name {
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--text-primary);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      background: var(--bg-base);
+      border: 1px solid var(--border);
+      color: var(--text-secondary);
+    }
+
+    .monitor-stats {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+    }
+    .pill-dot { width: 7px; height: 7px; border-radius: 50%; }
+    .pill-up { background: var(--green-soft); color: #4ade80; }
+    .pill-up .pill-dot { background: var(--green); }
+    .pill-down { background: var(--red-soft); color: #f87171; }
+    .pill-down .pill-dot { background: var(--red); }
+    .pill-paused { background: var(--zinc-soft); color: var(--text-secondary); }
+    .pill-paused .pill-dot { background: var(--text-muted); }
+    .pill-pending { background: var(--amber-soft); color: #fbbf24; }
+    .pill-pending .pill-dot { background: var(--amber); }
+
+    /* 90-day Uptime Bars */
+    .uptime-bars {
+      display: flex;
+      align-items: stretch;
+      gap: 2px;
+      height: 28px;
+      padding: 4px;
+      background: var(--bg-base);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+    }
+
+    .uptime-bar {
+      flex: 1;
+      min-width: 2px;
+      border-radius: 2px;
+      cursor: crosshair;
+      transition: transform 0.1s ease, opacity 0.1s ease;
+    }
+
+    .uptime-bar:hover {
+      transform: scaleY(1.2);
+      opacity: 0.9;
+    }
+
+    .bar-up { background: var(--green); }
+    .bar-degraded { background: var(--amber); }
+    .bar-down { background: var(--red); }
+    .bar-no_data { background: #27272f; }
+
+    .bar-footer {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 6px;
+    }
+
+    /* Incidents */
+    .incidents-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 32px;
+    }
+
+    .incident-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+    }
+
+    .incident-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 6px;
+    }
+
+    .incident-meta {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+    }
+
+    /* States */
+    .center-box {
+      margin: auto 0;
+      text-align: center;
+      padding: 48px 20px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+
+    .spinner {
+      width: 26px;
+      height: 26px;
+      border: 2px solid var(--border-strong);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      margin: 0 auto 12px;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .footer {
+      margin-top: auto;
+      padding-top: 24px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .footer a {
+      color: var(--accent);
+      text-decoration: none;
+      font-weight: 600;
+    }
+    .footer a:hover {
+      text-decoration: underline;
+    }
+
+    .floating-tooltip {
+      position: fixed;
+      z-index: 100;
+      pointer-events: none;
+      background: #09090b;
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      padding: 7px 10px;
+      font-size: 12px;
+      color: var(--text-primary);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.75);
+      white-space: nowrap;
+    }
+
+    @media (max-width: 600px) {
+      .page-shell { padding: 20px 14px 40px; }
+      .title-wrap h1 { font-size: 22px; }
+      .monitor-row { padding: 14px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="page-shell">
+    <!-- Loading State -->
+    <div id="loading-state" class="center-box">
+      <div class="spinner"></div>
+      <div style="color: var(--text-secondary);">Loading live service status...</div>
+    </div>
+
+    <!-- Error / 404 State -->
+    <div id="error-state" class="center-box hidden">
+      <h2 id="error-title" style="margin: 0 0 8px; font-size: 20px;">Status Page Not Found</h2>
+      <p id="error-message" style="margin: 0 0 18px; color: var(--text-secondary);">The requested status page does not exist or is private.</p>
+      <a href="/" style="color: var(--accent); font-weight: 600; text-decoration: none;">&larr; Return to {{APP_NAME}}</a>
+    </div>
+
+    <!-- Loaded Content -->
+    <div id="status-content" class="hidden">
+      <header class="header">
+        <div class="title-wrap">
+          <h1><span class="accent-dot" aria-hidden="true"></span><span id="sp-title"></span></h1>
+          <p id="sp-description" class="description"></p>
+        </div>
+        <div id="last-updated" class="refresh-meta"></div>
+      </header>
+
+      <div id="overall-banner" class="status-banner banner-operational">
+        <div class="banner-main">
+          <span class="banner-indicator" aria-hidden="true"></span>
+          <div>
+            <div id="overall-title" class="banner-title">All Systems Operational</div>
+            <div id="overall-sub" class="banner-sub">All monitored services are responding normally.</div>
+          </div>
+        </div>
+        <span id="overall-badge" class="badge">Operational</span>
+      </div>
+
+      <section>
+        <h2 class="section-title">Services</h2>
+        <div id="monitors-list" class="monitors-list"></div>
+      </section>
+
+      <section>
+        <h2 class="section-title">Recent Incidents</h2>
+        <div id="incidents-list" class="incidents-list"></div>
+      </section>
+    </div>
+
+    <footer class="footer">
+      <span id="powered-by">Powered by <a href="/">{{APP_NAME}}</a></span>
+      <span>Auto-refreshes every 30s</span>
+    </footer>
+  </div>
+
+  <div id="floating-tooltip" class="floating-tooltip hidden"></div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const $ = (id) => document.getElementById(id);
+
+      function escapeHtml(value) {
+        if (value === null || value === undefined) return '';
+        return String(value)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function safeHexColor(color, fallback = '#f97316') {
+        return typeof color === 'string' && /^#[0-9a-fA-F]{6}$/.test(color.trim())
+          ? color.trim()
+          : fallback;
+      }
+
+      function formatDateTime(iso) {
+        if (!iso) return '—';
+        const d = new Date(iso);
+        if (Number.isNaN(d.getTime())) return String(iso);
+        return d.toLocaleString(undefined, {
+          month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+        });
+      }
+
+      function extractSlug() {
+        const clean = window.location.pathname.replace(/^\/status\//, '').split('/')[0];
+        try {
+          return decodeURIComponent(clean || '');
+        } catch (_) {
+          return clean || '';
+        }
+      }
+
+      function monitorTypeLabel(t) {
+        if (t === 'web_change') return 'Web Change';
+        if (t === 'heartbeat') return 'Heartbeat';
+        return 'HTTP';
+      }
+
+      function bannerConfig(overallStatus) {
+        if (overallStatus === 'major_outage') {
+          return {
+            cls: 'banner-major_outage',
+            title: 'Major System Outage',
+            sub: 'All monitored services are currently experiencing downtime.',
+            badge: 'Major Outage',
+          };
+        }
+        if (overallStatus === 'degraded') {
+          return {
+            cls: 'banner-degraded',
+            title: 'Partial System Degradation',
+            sub: 'One or more services are experiencing issues or active alerts.',
+            badge: 'Degraded',
+          };
+        }
+        return {
+          cls: 'banner-operational',
+          title: 'All Systems Operational',
+          sub: 'All monitored services are operating normally.',
+          badge: 'Operational',
+        };
+      }
+
+      function renderStatusPage(data) {
+        const appName = data.app_name || 'PulseRust';
+        const sp = data.status_page || {};
+        const accent = safeHexColor(sp.custom_accent, '#f97316');
+        document.documentElement.style.setProperty('--accent', accent);
+
+        document.title = (sp.title || 'Service Status') + ' — ' + appName;
+        $('sp-title').textContent = sp.title || 'Service Status';
+        $('sp-description').textContent = sp.description || '';
+        $('sp-description').classList.toggle('hidden', !sp.description);
+        $('last-updated').textContent = 'Updated ' + new Date().toLocaleTimeString();
+
+        $('powered-by').innerHTML = 'Powered by <a href="/">' + escapeHtml(appName) + '</a>';
+
+        const bc = bannerConfig(data.overall_status);
+        const bannerEl = $('overall-banner');
+        bannerEl.className = 'status-banner ' + bc.cls;
+        $('overall-title').textContent = bc.title;
+        $('overall-sub').textContent = bc.sub;
+        $('overall-badge').textContent = bc.badge;
+
+        const monitors = Array.isArray(data.monitors) ? data.monitors : [];
+        if (monitors.length === 0) {
+          $('monitors-list').innerHTML = '<div class="monitor-row" style="color:var(--text-secondary); text-align:center;">No monitors are attached to this status page yet.</div>';
+        } else {
+          $('monitors-list').innerHTML = monitors.map((m) => {
+            const st = ['up', 'down', 'paused', 'pending'].includes(m.status) ? m.status : 'pending';
+            const uptimeStr = (m.uptime_90d_pct !== null && m.uptime_90d_pct !== undefined)
+              ? (Number(m.uptime_90d_pct).toFixed(2) + '% uptime')
+              : 'No data';
+            const latencyStr = (m.last_latency_ms !== null && m.last_latency_ms !== undefined)
+              ? (m.last_latency_ms + ' ms')
+              : '—';
+
+            const bars = Array.isArray(m.daily_bars) ? m.daily_bars : [];
+            const barsHtml = bars.length === 0
+              ? '<div style="font-size:12px; color:var(--text-muted);">No daily history recorded yet.</div>'
+              : '<div class="uptime-bars">' + bars.map((b) => {
+                  const bSt = ['up', 'degraded', 'down', 'no_data'].includes(b.status) ? b.status : 'no_data';
+                  const pctText = (b.uptime_pct !== null && b.uptime_pct !== undefined)
+                    ? (Number(b.uptime_pct).toFixed(2) + '%')
+                    : 'No data';
+                  return '<div class="uptime-bar bar-' + bSt + ' js-uptime-bar" data-date="' + escapeHtml(b.date) + '" data-pct="' + escapeHtml(pctText) + '" data-checks="' + escapeHtml(b.total_checks ?? 0) + '"></div>';
+                }).join('') + '</div>' +
+                '<div class="bar-footer"><span>' + escapeHtml(bars[0].date) + '</span><span>90 days</span><span>' + escapeHtml(bars[bars.length - 1].date) + '</span></div>';
+
+            return '<article class="monitor-row">' +
+              '<div class="monitor-head">' +
+                '<div class="monitor-name-group">' +
+                  '<span class="monitor-name">' + escapeHtml(m.name) + '</span>' +
+                  '<span class="badge">' + escapeHtml(monitorTypeLabel(m.monitor_type)) + '</span>' +
+                '</div>' +
+                '<div class="monitor-stats">' +
+                  '<span class="mono">' + escapeHtml(latencyStr) + '</span>' +
+                  '<span class="mono">' + escapeHtml(uptimeStr) + '</span>' +
+                  '<span class="pill pill-' + st + '"><span class="pill-dot"></span>' + escapeHtml(st) + '</span>' +
+                '</div>' +
+              '</div>' +
+              barsHtml +
+            '</article>';
+          }).join('');
+        }
+
+        const incidents = Array.isArray(data.incidents) ? data.incidents : [];
+        if (incidents.length === 0) {
+          $('incidents-list').innerHTML = '<div class="incident-card" style="color:var(--text-secondary); text-align:center;">No incidents reported.</div>';
+        } else {
+          $('incidents-list').innerHTML = incidents.map((inc) => {
+            const resolved = Boolean(inc.resolved_at);
+            const kindLabel = inc.kind === 'content_change'
+              ? 'Web Change'
+              : (inc.kind === 'ssl_expiry' ? 'SSL Expiry' : 'Downtime');
+            return '<article class="incident-card">' +
+              '<div class="incident-top">' +
+                '<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">' +
+                  '<span class="badge">' + escapeHtml(kindLabel) + '</span>' +
+                  '<strong>' + escapeHtml(inc.monitor_name) + '</strong>' +
+                  '<span style="color:var(--text-secondary);">— ' + escapeHtml(inc.summary) + '</span>' +
+                '</div>' +
+                '<span class="pill ' + (resolved ? 'pill-up' : 'pill-down') + '"><span class="pill-dot"></span>' + (resolved ? 'Resolved' : 'Ongoing') + '</span>' +
+              '</div>' +
+              '<div class="incident-meta">Started: ' + escapeHtml(formatDateTime(inc.started_at)) +
+                (inc.resolved_at ? (' • Resolved: ' + escapeHtml(formatDateTime(inc.resolved_at))) : '') + '</div>' +
+            '</article>';
+          }).join('');
+        }
+
+        $('loading-state').classList.add('hidden');
+        $('error-state').classList.add('hidden');
+        $('status-content').classList.remove('hidden');
+      }
+
+      function showError(title, message) {
+        $('loading-state').classList.add('hidden');
+        $('status-content').classList.add('hidden');
+        $('error-title').textContent = title;
+        $('error-message').textContent = message;
+        $('error-state').classList.remove('hidden');
+      }
+
+      async function loadStatus() {
+        const slug = extractSlug();
+        if (!slug) {
+          showError('Invalid Status Page URL', 'No status page slug was provided in the URL.');
+          return;
+        }
+        try {
+          const res = await fetch('/api/public/status/' + encodeURIComponent(slug), {
+            credentials: 'same-origin',
+          });
+          const data = await res.json().catch(() => null);
+          if (!res.ok) {
+            const msg = (data && data.error) ? data.error : 'This status page does not exist or is not public.';
+            showError(res.status === 404 ? 'Status Page Not Found' : 'Unable to Load Status', msg);
+            return;
+          }
+          renderStatusPage(data);
+        } catch (_) {
+          showError('Connection Error', 'Failed to reach the status server. Please try again shortly.');
+        }
+      }
+
+      // Hover tooltips for 90-day bars
+      const tooltip = $('floating-tooltip');
+      document.addEventListener('mouseover', (e) => {
+        const bar = e.target.closest('.js-uptime-bar');
+        if (!bar) return;
+        tooltip.textContent = bar.dataset.date + ' • ' + bar.dataset.pct + ' (' + bar.dataset.checks + ' checks)';
+        tooltip.classList.remove('hidden');
+      });
+      document.addEventListener('mousemove', (e) => {
+        if (tooltip.classList.contains('hidden')) return;
+        tooltip.style.left = Math.min(e.clientX + 12, window.innerWidth - 240) + 'px';
+        tooltip.style.top = Math.max(e.clientY - 38, 8) + 'px';
+      });
+      document.addEventListener('mouseout', (e) => {
+        if (e.target.closest('.js-uptime-bar')) {
+          tooltip.classList.add('hidden');
+        }
+      });
+
+      loadStatus();
+      setInterval(() => {
+        if (!document.hidden) loadStatus();
+      }, 30000);
+    })();
+  </script>
+</body>
+</html>
