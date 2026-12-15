@@ -25,6 +25,7 @@ fn make_test_config(allow_private_targets: bool, allow_registration: bool, app_n
         max_concurrent_checks: 16,
         raw_retention_days: 7,
         allow_private_targets: false,
+        admin_emails: Vec::new(),
     }
     .with_allow_private_targets_for_test(allow_private_targets)
 }
@@ -953,4 +954,245 @@ async fn monitor_patch_clearing_lock_eviction_and_bounds_regression() {
     );
 
     server_handle.abort();
+}
+
+#[tokio::test]
+async fn admin_user_management_plan_upgrade_lock_and_guardrails() {
+    let app = setup_app(false, true, "PulseRust").await;
+
+    // 1. First registered user is automatically promoted to admin; second user is not.
+    let (admin_cookie, admin_reg) = register_user(&app, "admin@example.com", "password123").await;
+    assert_eq!(admin_reg["user"]["is_admin"], true);
+    assert_eq!(admin_reg["user"]["is_disabled"], false);
+    let admin_id = admin_reg["user"]["id"].as_str().unwrap().to_string();
+
+    let (user_cookie, user_reg) = register_user(&app, "member@example.com", "password123").await;
+    assert_eq!(user_reg["user"]["is_admin"], false);
+    assert_eq!(user_reg["user"]["plan"], "free");
+    let user_id = user_reg["user"]["id"].as_str().unwrap().to_string();
+
+    // Non-admin cannot access admin endpoints
+    let (status, _, _) = send_json(
+        &app,
+        "GET",
+        "/api/admin/users",
+        Some(("Cookie", &user_cookie)),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+
+    // Member generates an API key before being locked
+    let (status, _, key_res) = send_json(
+        &app,
+        "POST",
+        "/api/auth/api-key",
+        Some(("Cookie", &user_cookie)),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let member_bearer = format!("Bearer {}", key_res["api_key"].as_str().unwrap());
+
+    // Member creates a heartbeat monitor to verify monitor_count + free 60s interval limit
+    let (status, _, _) = send_json(
+        &app,
+        "POST",
+        "/api/monitors",
+        Some(("Cookie", &user_cookie)),
+        Some(json!({
+            "name": "Member HB",
+            "monitor_type": "heartbeat",
+            "interval_secs": 30
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "free user should not allow 30s interval");
+
+    let (status, _, hb_res) = send_json(
+        &app,
+        "POST",
+        "/api/monitors",
+        Some(("Cookie", &user_cookie)),
+        Some(json!({
+            "name": "Member HB",
+            "monitor_type": "heartbeat",
+            "interval_secs": 60
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "heartbeat create failed: {hb_res}");
+
+    // 2. Admin lists users and stats
+    let (status, _, list_res) = send_json(
+        &app,
+        "GET",
+        "/api/admin/users",
+        Some(("Cookie", &admin_cookie)),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "admin list failed: {list_res}");
+    assert_eq!(list_res["stats"]["total_users"], 2);
+    assert_eq!(list_res["stats"]["pro_users"], 0);
+    assert_eq!(list_res["stats"]["disabled_users"], 0);
+    assert_eq!(list_res["stats"]["total_monitors"], 1);
+    let member_row = list_res["users"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|u| u["id"] == user_id)
+        .unwrap();
+    assert_eq!(member_row["monitor_count"], 1);
+
+    // 3. Upgrade member to pro -> min_interval_secs 30s immediately allowed
+    let (status, _, patch_res) = send_json(
+        &app,
+        "PATCH",
+        &format!("/api/admin/users/{user_id}"),
+        Some(("Cookie", &admin_cookie)),
+        Some(json!({ "plan": "pro" })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "upgrade failed: {patch_res}");
+    assert_eq!(patch_res["user"]["plan"], "pro");
+
+    let (status, _, me_res) = send_json(
+        &app,
+        "GET",
+        "/api/auth/me",
+        Some(("Cookie", &user_cookie)),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(me_res["quotas"]["max_monitors"], 100);
+    assert_eq!(me_res["quotas"]["min_interval_secs"], 30);
+
+    let (status, _, hb_30) = send_json(
+        &app,
+        "POST",
+        "/api/monitors",
+        Some(("Cookie", &user_cookie)),
+        Some(json!({
+            "name": "Pro HB 30s",
+            "monitor_type": "heartbeat",
+            "interval_secs": 30
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "pro 30s monitor failed: {hb_30}");
+
+    // 4. Lock member -> invalidates session, blocks API key, blocks login
+    let (status, _, lock_res) = send_json(
+        &app,
+        "PATCH",
+        &format!("/api/admin/users/{user_id}"),
+        Some(("Cookie", &admin_cookie)),
+        Some(json!({ "is_disabled": true })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(lock_res["user"]["is_disabled"], true);
+
+    let (status, _, _) = send_json(
+        &app,
+        "GET",
+        "/api/auth/me",
+        Some(("Cookie", &user_cookie)),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+
+    let (status, _, _) = send_json(
+        &app,
+        "GET",
+        "/api/auth/me",
+        Some(("Authorization", &member_bearer)),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+
+    let (status, _, _) = send_json(
+        &app,
+        "POST",
+        "/api/auth/login",
+        None,
+        Some(json!({ "email": "member@example.com", "password": "password123" })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+
+    // Unlock allows login again
+    let (status, _, unlock_res) = send_json(
+        &app,
+        "PATCH",
+        &format!("/api/admin/users/{user_id}"),
+        Some(("Cookie", &admin_cookie)),
+        Some(json!({ "is_disabled": false })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(unlock_res["user"]["is_disabled"], false);
+
+    let (status, _, _) = send_json(
+        &app,
+        "POST",
+        "/api/auth/login",
+        None,
+        Some(json!({ "email": "member@example.com", "password": "password123" })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+
+    // 5. Self-guardrails for admin
+    for payload in [
+        json!({ "is_disabled": true }),
+        json!({ "is_admin": false }),
+    ] {
+        let (status, _, _) = send_json(
+            &app,
+            "PATCH",
+            &format!("/api/admin/users/{admin_id}"),
+            Some(("Cookie", &admin_cookie)),
+            Some(payload),
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+    }
+
+    let (status, _, _) = send_json(
+        &app,
+        "DELETE",
+        &format!("/api/admin/users/{admin_id}"),
+        Some(("Cookie", &admin_cookie)),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+
+    // 6. Delete member succeeds
+    let (status, _, _) = send_json(
+        &app,
+        "DELETE",
+        &format!("/api/admin/users/{user_id}"),
+        Some(("Cookie", &admin_cookie)),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+
+    let (status, _, list_after) = send_json(
+        &app,
+        "GET",
+        "/api/admin/users",
+        Some(("Cookie", &admin_cookie)),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(list_after["stats"]["total_users"], 1);
+    assert_eq!(list_after["stats"]["total_monitors"], 0);
 }

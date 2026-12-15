@@ -13,6 +13,7 @@ pub struct Config {
     pub max_concurrent_checks: usize,
     pub raw_retention_days: i64,
     pub allow_private_targets: bool,
+    pub admin_emails: Vec<String>,
 }
 
 impl Config {
@@ -67,6 +68,16 @@ impl Config {
             .unwrap_or(7)
             .max(1);
 
+        let admin_emails = env::var("ADMIN_EMAILS")
+            .ok()
+            .map(|v| {
+                v.split(',')
+                    .map(|s| s.trim().to_ascii_lowercase())
+                    .filter(|s| !s.is_empty())
+                    .collect::<Vec<_>>()
+            })
+            .unwrap_or_default();
+
         Self {
             port,
             database_url,
@@ -78,6 +89,7 @@ impl Config {
             raw_retention_days,
             // Production invariant: never read an SSRF bypass flag from environment variables.
             allow_private_targets: false,
+            admin_emails,
         }
     }
 

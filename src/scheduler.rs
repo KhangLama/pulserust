@@ -479,12 +479,14 @@ async fn scheduler_tick(state: &AppState) -> Result<(), sqlx::Error> {
     let now_dt = Utc::now();
     let now_str = format_utc_rfc3339(now_dt);
 
-    // 1. Due HTTP / Web-Change monitors
+    // 1. Due HTTP / Web-Change monitors (skip disabled users)
     let due_monitors: Vec<MonitorRow> = sqlx::query_as(
-        "SELECT * FROM monitors \
-         WHERE status != 'paused' \
-           AND monitor_type != 'heartbeat' \
-           AND (next_check_at IS NULL OR next_check_at <= ?)",
+        "SELECT m.* FROM monitors m \
+         INNER JOIN users u ON u.id = m.user_id \
+         WHERE u.is_disabled = 0 \
+           AND m.status != 'paused' \
+           AND m.monitor_type != 'heartbeat' \
+           AND (m.next_check_at IS NULL OR m.next_check_at <= ?)",
     )
     .bind(&now_str)
     .fetch_all(&state.pool)
@@ -513,13 +515,15 @@ async fn scheduler_tick(state: &AppState) -> Result<(), sqlx::Error> {
         });
     }
 
-    // 2. Heartbeat watchdog
+    // 2. Heartbeat watchdog (skip disabled users)
     let missed_heartbeats: Vec<MonitorRow> = sqlx::query_as(
-        "SELECT * FROM monitors \
-         WHERE status != 'paused' \
-           AND monitor_type = 'heartbeat' \
-           AND next_check_at IS NOT NULL \
-           AND next_check_at <= ?",
+        "SELECT m.* FROM monitors m \
+         INNER JOIN users u ON u.id = m.user_id \
+         WHERE u.is_disabled = 0 \
+           AND m.status != 'paused' \
+           AND m.monitor_type = 'heartbeat' \
+           AND m.next_check_at IS NOT NULL \
+           AND m.next_check_at <= ?",
     )
     .bind(&now_str)
     .fetch_all(&state.pool)
@@ -574,6 +578,7 @@ pub async fn run_maintenance_once(
             max_concurrent_checks: 64,
             raw_retention_days,
             allow_private_targets: false,
+            admin_emails: Vec::new(),
         };
         let quotas = quotas_for_plan(plan, &dummy_cfg);
         let cutoff_dt = now - ChronoDuration::days(quotas.raw_retention_days);

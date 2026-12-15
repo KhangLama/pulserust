@@ -283,6 +283,8 @@ pub struct AuthUser {
     pub email: String,
     pub plan: String,
     pub api_key_prefix: Option<String>,
+    pub is_admin: bool,
+    pub is_disabled: bool,
     pub created_at: String,
 }
 
@@ -293,6 +295,8 @@ impl From<UserRow> for AuthUser {
             email: u.email,
             plan: u.plan,
             api_key_prefix: u.api_key_prefix,
+            is_admin: u.is_admin != 0,
+            is_disabled: u.is_disabled != 0,
             created_at: u.created_at,
         }
     }
@@ -305,6 +309,8 @@ impl AuthUser {
             email: self.email.clone(),
             plan: self.plan.clone(),
             api_key_prefix: self.api_key_prefix.clone(),
+            is_admin: self.is_admin,
+            is_disabled: self.is_disabled,
             created_at: self.created_at.clone(),
         }
     }
@@ -323,6 +329,12 @@ impl FromRequestParts<AppState> for AuthUser {
                 Json(ApiError::new("Unauthorized")),
             )
         };
+        let disabled_err = || {
+            (
+                StatusCode::FORBIDDEN,
+                Json(ApiError::new("Account is disabled")),
+            )
+        };
 
         // 1. Check Authorization: Bearer pr_...
         if let Some(auth_header) = parts.headers.get(AUTHORIZATION) {
@@ -335,14 +347,18 @@ impl FromRequestParts<AppState> for AuthUser {
                 if token.starts_with("pr_") {
                     let key_hash = sha256_hex(token.as_bytes());
                     let user: Option<UserRow> = sqlx::query_as(
-                        "SELECT id, email, password_hash, plan, api_key_hash, api_key_prefix, created_at FROM users WHERE api_key_hash = ?",
+                        "SELECT id, email, password_hash, plan, api_key_hash, api_key_prefix, is_admin, is_disabled, created_at FROM users WHERE api_key_hash = ?",
                     )
                     .bind(&key_hash)
                     .fetch_optional(&state.pool)
                     .await
                     .map_err(|_| unauthorized())?;
 
-                    return user.map(AuthUser::from).ok_or_else(unauthorized);
+                    let user = user.ok_or_else(unauthorized)?;
+                    if user.is_disabled != 0 {
+                        return Err(disabled_err());
+                    }
+                    return Ok(AuthUser::from(user));
                 }
             }
             return Err(unauthorized());
@@ -357,7 +373,7 @@ impl FromRequestParts<AppState> for AuthUser {
         let now = now_utc_rfc3339();
 
         let user: Option<UserRow> = sqlx::query_as(
-            "SELECT u.id, u.email, u.password_hash, u.plan, u.api_key_hash, u.api_key_prefix, u.created_at \
+            "SELECT u.id, u.email, u.password_hash, u.plan, u.api_key_hash, u.api_key_prefix, u.is_admin, u.is_disabled, u.created_at \
              FROM sessions s \
              INNER JOIN users u ON u.id = s.user_id \
              WHERE s.token_hash = ? AND s.expires_at > ?",
@@ -368,7 +384,32 @@ impl FromRequestParts<AppState> for AuthUser {
         .await
         .map_err(|_| unauthorized())?;
 
-        user.map(AuthUser::from).ok_or_else(unauthorized)
+        let user = user.ok_or_else(unauthorized)?;
+        if user.is_disabled != 0 {
+            return Err(disabled_err());
+        }
+        Ok(AuthUser::from(user))
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct AdminUser(pub AuthUser);
+
+impl FromRequestParts<AppState> for AdminUser {
+    type Rejection = (StatusCode, Json<ApiError>);
+
+    async fn from_request_parts(
+        parts: &mut Parts,
+        state: &AppState,
+    ) -> Result<Self, Self::Rejection> {
+        let user = AuthUser::from_request_parts(parts, state).await?;
+        if !user.is_admin {
+            return Err((
+                StatusCode::FORBIDDEN,
+                Json(ApiError::new("Admin access required")),
+            ));
+        }
+        Ok(AdminUser(user))
     }
 }
 

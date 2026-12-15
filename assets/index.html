@@ -966,6 +966,7 @@
           <button type="button" class="nav-tab" data-tab="channels">Channels</button>
           <button type="button" class="nav-tab" data-tab="status-pages">Status Pages</button>
           <button type="button" class="nav-tab" data-tab="settings">Settings</button>
+          <button type="button" id="nav-tab-admin" class="nav-tab hidden" data-tab="admin">Admin</button>
         </nav>
 
         <div class="topbar-actions">
@@ -1044,7 +1045,10 @@
             </div>
             <div class="form-group">
               <label>Plan Tier</label>
-              <div><span id="settings-plan" class="badge badge-accent">free</span></div>
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <span id="settings-plan" class="badge badge-accent">free</span>
+                <span id="settings-admin-badge" class="badge badge-ssl-ok hidden">ADMIN</span>
+              </div>
             </div>
             <div class="form-row-3" style="margin-top: 12px;">
               <div>
@@ -1084,6 +1088,29 @@
             </div>
           </div>
         </div>
+      </section>
+
+      <!-- Admin Tab -->
+      <section id="panel-admin" class="hidden">
+        <div class="section-header">
+          <div>
+            <h1 class="section-title">Admin — User Management</h1>
+            <p class="section-subtitle">Manage user plan tiers (Free / Pro), admin privileges, and account lock state.</p>
+          </div>
+          <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+            <input id="admin-search" type="search" class="input" placeholder="Filter by email..." style="width: 220px;" />
+            <button type="button" id="btn-admin-refresh" class="btn btn-sm">Refresh Users</button>
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card"><div class="kpi-label">Total Users</div><div id="admin-kpi-total" class="kpi-value">0</div></div>
+          <div class="kpi-card"><div class="kpi-label">Pro Plan</div><div id="admin-kpi-pro" class="kpi-value accent">0</div></div>
+          <div class="kpi-card"><div class="kpi-label">Locked Users</div><div id="admin-kpi-disabled" class="kpi-value red">0</div></div>
+          <div class="kpi-card"><div class="kpi-label">Total Monitors</div><div id="admin-kpi-monitors" class="kpi-value green">0</div></div>
+        </div>
+
+        <div id="admin-users-container"></div>
       </section>
     </main>
   </div>
@@ -1381,6 +1408,9 @@
         summary: { total: 0, up: 0, down: 0, paused: 0, pending: 0, avg_latency_ms: null, active_incidents: 0 },
         channels: [],
         statusPages: [],
+        adminUsers: [],
+        adminStats: null,
+        adminSearch: '',
         autoRefresh: true,
         pollTimer: null,
         inspectedMonitorId: null,
@@ -1537,6 +1567,7 @@
         $('auth-view').classList.add('hidden');
         $('app-view').classList.remove('hidden');
         $('topbar-user-email').textContent = state.user ? state.user.email : '';
+        $('nav-tab-admin').classList.toggle('hidden', !(state.user && state.user.is_admin));
         renderSettings();
         switchTab(state.activeTab);
         startPolling();
@@ -1553,7 +1584,7 @@
               await loadMonitorDetail(state.inspectedMonitorId, { silent: true });
             }
           } catch (err) {
-            if (err && err.status === 401) {
+            if (err && (err.status === 401 || err.status === 403)) {
               state.user = null;
               showAuthView();
             }
@@ -1569,13 +1600,18 @@
       }
 
       function switchTab(tab) {
-        state.activeTab = tab;
+        const isAdmin = Boolean(state.user && state.user.is_admin);
+        const targetTab = (tab === 'admin' && !isAdmin) ? 'monitors' : tab;
+        state.activeTab = targetTab;
         document.querySelectorAll('.nav-tab').forEach((btn) => {
-          btn.classList.toggle('active', btn.dataset.tab === tab);
+          btn.classList.toggle('active', btn.dataset.tab === targetTab);
         });
-        ['monitors', 'channels', 'status-pages', 'settings'].forEach((name) => {
-          $('panel-' + name).classList.toggle('hidden', name !== tab);
+        ['monitors', 'channels', 'status-pages', 'settings', 'admin'].forEach((name) => {
+          $('panel-' + name).classList.toggle('hidden', name !== targetTab);
         });
+        if (targetTab === 'admin' && isAdmin) {
+          loadAdminUsers().catch((err) => toast(err.message || 'Failed to load users', 'error'));
+        }
       }
 
       async function boot() {
@@ -1618,6 +1654,9 @@
         renderDashboard();
         renderChannels();
         renderStatusPages();
+        if (state.user && state.user.is_admin && state.activeTab === 'admin') {
+          await loadAdminUsers().catch(() => null);
+        }
         if (!opts.silent) {
           toast('Refreshed', 'success');
         }
@@ -1846,6 +1885,8 @@
         if (!state.user) return;
         $('settings-email').textContent = state.user.email || '—';
         $('settings-plan').textContent = (state.user.plan || 'free').toUpperCase();
+        $('settings-admin-badge').classList.toggle('hidden', !state.user.is_admin);
+        $('nav-tab-admin').classList.toggle('hidden', !state.user.is_admin);
         $('settings-api-prefix').textContent = state.user.api_key_prefix
           ? (state.user.api_key_prefix + '...')
           : 'None generated';
@@ -1853,6 +1894,60 @@
         $('quota-max-monitors').textContent = q.max_monitors !== undefined ? String(q.max_monitors) : '—';
         $('quota-min-interval').textContent = q.min_interval_secs !== undefined ? (q.min_interval_secs + 's') : '—';
         $('quota-retention').textContent = q.raw_retention_days !== undefined ? (q.raw_retention_days + 'd') : '—';
+      }
+
+      async function loadAdminUsers() {
+        if (!state.user || !state.user.is_admin) return;
+        const res = await api('/api/admin/users');
+        state.adminUsers = Array.isArray(res.users) ? res.users : [];
+        state.adminStats = res.stats || null;
+        renderAdminUsers();
+      }
+
+      function renderAdminUsers() {
+        const stats = state.adminStats || { total_users: 0, pro_users: 0, disabled_users: 0, total_monitors: 0 };
+        $('admin-kpi-total').textContent = String(stats.total_users ?? 0);
+        $('admin-kpi-pro').textContent = String(stats.pro_users ?? 0);
+        $('admin-kpi-disabled').textContent = String(stats.disabled_users ?? 0);
+        $('admin-kpi-monitors').textContent = String(stats.total_monitors ?? 0);
+
+        const q = (state.adminSearch || '').trim().toLowerCase();
+        const filtered = state.adminUsers.filter((u) => !q || (u.email || '').toLowerCase().includes(q));
+        const container = $('admin-users-container');
+        if (filtered.length === 0) {
+          container.innerHTML = '<div class="empty-state"><h3>No matching users</h3><p>Try clearing the email filter or refreshing the list.</p></div>';
+          return;
+        }
+
+        const myId = state.user ? state.user.id : '';
+        container.innerHTML = '<div class="panel-card" style="padding: 0; overflow: hidden;"><div class="table-wrap" style="border: none; border-radius: 0;"><table>' +
+          '<thead><tr><th>Email</th><th>Plan</th><th>Monitors</th><th>Status</th><th>Created</th><th>Actions</th></tr></thead><tbody>' +
+          filtered.map((u) => {
+            const isSelf = u.id === myId;
+            const nextPlan = u.plan === 'pro' ? 'free' : 'pro';
+            const planLabel = u.plan === 'pro' ? 'PRO' : 'FREE';
+            const planBadgeClass = u.plan === 'pro' ? 'badge badge-accent' : 'badge';
+            const statusBadge = u.is_disabled
+              ? '<span class="badge badge-ssl-crit">LOCKED</span>'
+              : '<span class="badge badge-ssl-ok">ACTIVE</span>';
+            const selfBadge = isSelf ? ' <span class="badge">YOU</span>' : '';
+            const adminBadge = u.is_admin ? ' <span class="badge badge-ssl-ok">ADMIN</span>' : '';
+            const disabledAttr = isSelf ? ' disabled' : '';
+            return '<tr>' +
+              '<td class="mono">' + escapeHtml(u.email) + adminBadge + selfBadge + '</td>' +
+              '<td><span class="' + planBadgeClass + '">' + planLabel + '</span></td>' +
+              '<td class="mono">' + escapeHtml(String(u.monitor_count)) + '</td>' +
+              '<td>' + statusBadge + '</td>' +
+              '<td class="help-text">' + escapeHtml(formatDateTime(u.created_at)) + '</td>' +
+              '<td><div style="display: flex; gap: 6px; flex-wrap: wrap;">' +
+                '<button type="button" class="btn btn-sm js-admin-plan" data-id="' + escapeHtml(u.id) + '" data-plan="' + nextPlan + '">' + (nextPlan === 'pro' ? 'Upgrade Pro' : 'Set Free') + '</button>' +
+                '<button type="button" class="btn btn-sm js-admin-role" data-id="' + escapeHtml(u.id) + '" data-admin="' + (u.is_admin ? '0' : '1') + '"' + disabledAttr + '>' + (u.is_admin ? 'Revoke Admin' : 'Make Admin') + '</button>' +
+                '<button type="button" class="btn btn-sm js-admin-lock" data-id="' + escapeHtml(u.id) + '" data-lock="' + (u.is_disabled ? '0' : '1') + '"' + disabledAttr + '>' + (u.is_disabled ? 'Unlock' : 'Lock') + '</button>' +
+                '<button type="button" class="btn btn-sm btn-danger js-admin-delete" data-id="' + escapeHtml(u.id) + '" data-email="' + escapeHtml(u.email) + '"' + disabledAttr + '>Delete</button>' +
+              '</div></td>' +
+            '</tr>';
+          }).join('') +
+          '</tbody></table></div></div>';
       }
 
       // --- Monitor Modal ---
@@ -2195,9 +2290,28 @@
         state.monitors = [];
         state.channels = [];
         state.statusPages = [];
+        state.adminUsers = [];
+        state.adminStats = null;
+        state.adminSearch = '';
+        state.activeTab = 'monitors';
+        $('admin-search').value = '';
+        $('nav-tab-admin').classList.add('hidden');
         closeDrawer();
         showAuthView();
         toast('Signed out');
+      });
+
+      $('admin-search').addEventListener('input', (e) => {
+        state.adminSearch = e.target.value || '';
+        renderAdminUsers();
+      });
+      $('btn-admin-refresh').addEventListener('click', async () => {
+        try {
+          await loadAdminUsers();
+          toast('Users refreshed', 'success');
+        } catch (err) {
+          toast(err.message || 'Failed to refresh users', 'error');
+        }
       });
 
       // Monitor Form Events
@@ -2510,6 +2624,70 @@
             toast('Status page deleted', 'success');
           } catch (err) {
             toast(err.message, 'error');
+            target.disabled = false;
+          }
+        } else if (target.classList.contains('js-admin-plan')) {
+          const userId = target.dataset.id;
+          const nextPlan = target.dataset.plan;
+          target.disabled = true;
+          try {
+            await api('/api/admin/users/' + encodeURIComponent(userId), {
+              method: 'PATCH',
+              body: { plan: nextPlan },
+            });
+            if (state.user && state.user.id === userId) {
+              const me = await api('/api/auth/me');
+              state.user = me.user;
+              state.quotas = me.quotas;
+              renderSettings();
+            }
+            await loadAdminUsers();
+            toast('Plan updated to ' + nextPlan.toUpperCase(), 'success');
+          } catch (err) {
+            toast(err.message || 'Failed to update plan', 'error');
+            target.disabled = false;
+          }
+        } else if (target.classList.contains('js-admin-role')) {
+          const userId = target.dataset.id;
+          const makeAdmin = target.dataset.admin === '1';
+          target.disabled = true;
+          try {
+            await api('/api/admin/users/' + encodeURIComponent(userId), {
+              method: 'PATCH',
+              body: { is_admin: makeAdmin },
+            });
+            await loadAdminUsers();
+            toast(makeAdmin ? 'Promoted to Admin' : 'Admin role revoked', 'success');
+          } catch (err) {
+            toast(err.message || 'Failed to update role', 'error');
+            target.disabled = false;
+          }
+        } else if (target.classList.contains('js-admin-lock')) {
+          const userId = target.dataset.id;
+          const shouldLock = target.dataset.lock === '1';
+          target.disabled = true;
+          try {
+            await api('/api/admin/users/' + encodeURIComponent(userId), {
+              method: 'PATCH',
+              body: { is_disabled: shouldLock },
+            });
+            await loadAdminUsers();
+            toast(shouldLock ? 'Account locked' : 'Account unlocked', 'success');
+          } catch (err) {
+            toast(err.message || 'Failed to update lock status', 'error');
+            target.disabled = false;
+          }
+        } else if (target.classList.contains('js-admin-delete')) {
+          const userId = target.dataset.id;
+          const email = target.dataset.email || userId;
+          if (!window.confirm('Delete user ' + email + ' and all their monitors, channels, and status pages?')) return;
+          target.disabled = true;
+          try {
+            await api('/api/admin/users/' + encodeURIComponent(userId), { method: 'DELETE' });
+            await loadAdminUsers();
+            toast('User deleted', 'success');
+          } catch (err) {
+            toast(err.message || 'Failed to delete user', 'error');
             target.disabled = false;
           }
         }

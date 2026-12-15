@@ -35,6 +35,7 @@ fn make_test_config(
         max_concurrent_checks: 16,
         raw_retention_days: 7,
         allow_private_targets: false,
+        admin_emails: Vec::new(),
     }
     .with_allow_private_targets_for_test(allow_private_targets)
 }

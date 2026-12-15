@@ -35,6 +35,12 @@ pub struct AppState {
 pub async fn init_app_state(config: Config) -> Result<AppState, sqlx::Error> {
     ensure_rustls_provider();
     let pool = db::init_pool(&config.database_url).await?;
+    for email in &config.admin_emails {
+        sqlx::query("UPDATE users SET is_admin = 1 WHERE email = ?")
+            .bind(email)
+            .execute(&pool)
+            .await?;
+    }
     let permits = config.max_concurrent_checks.max(1);
     Ok(AppState {
         pool,
@@ -104,6 +110,12 @@ pub fn build_router(state: AppState) -> Router {
             "/api/status-pages/{id}",
             patch(routes::status_pages::update_status_page)
                 .delete(routes::status_pages::delete_status_page),
+        )
+        // Admin endpoints
+        .route("/api/admin/users", get(routes::admin::list_users))
+        .route(
+            "/api/admin/users/{id}",
+            patch(routes::admin::update_user).delete(routes::admin::delete_user),
         )
         .layer(DefaultBodyLimit::max(1024 * 1024))
         .layer(CompressionLayer::new())

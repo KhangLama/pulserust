@@ -120,14 +120,21 @@ pub async fn register(
     let user_id = Uuid::new_v4().to_string();
     let created_at = now_utc_rfc3339();
     let plan = "free".to_string();
+    let env_admin: i64 = if state.config.admin_emails.contains(&email) {
+        1
+    } else {
+        0
+    };
 
     let insert_res = sqlx::query(
-        "INSERT INTO users (id, email, password_hash, plan, created_at) VALUES (?, ?, ?, ?, ?)",
+        "INSERT INTO users (id, email, password_hash, plan, is_admin, is_disabled, created_at) \
+         VALUES (?, ?, ?, ?, CASE WHEN NOT EXISTS (SELECT 1 FROM users) THEN 1 ELSE ? END, 0, ?)",
     )
     .bind(&user_id)
     .bind(&email)
     .bind(&password_hash)
     .bind(&plan)
+    .bind(env_admin)
     .bind(&created_at)
     .execute(&state.pool)
     .await;
@@ -143,12 +150,20 @@ pub async fn register(
         ));
     }
 
+    let is_admin: i64 = sqlx::query_scalar("SELECT is_admin FROM users WHERE id = ?")
+        .bind(&user_id)
+        .fetch_one(&state.pool)
+        .await
+        .unwrap_or(env_admin);
+
     let cookie_header = create_session_cookie(&state, &user_id).await?;
     let user_dto = UserDto {
         id: user_id,
         email,
         plan: plan.clone(),
         api_key_prefix: None,
+        is_admin: is_admin != 0,
+        is_disabled: false,
         created_at,
     };
     let quotas = quotas_for_plan(&plan, &state.config);
@@ -182,7 +197,7 @@ pub async fn login(
 
     let email = payload.email.trim().to_ascii_lowercase();
     let user: Option<UserRow> = sqlx::query_as(
-        "SELECT id, email, password_hash, plan, api_key_hash, api_key_prefix, created_at FROM users WHERE email = ?",
+        "SELECT id, email, password_hash, plan, api_key_hash, api_key_prefix, is_admin, is_disabled, created_at FROM users WHERE email = ?",
     )
     .bind(&email)
     .fetch_optional(&state.pool)
@@ -201,6 +216,10 @@ pub async fn login(
             StatusCode::UNAUTHORIZED,
             "Invalid email or password",
         ));
+    }
+
+    if user.is_disabled != 0 {
+        return Err(api_err(StatusCode::FORBIDDEN, "Account is disabled"));
     }
 
     let cookie_header = create_session_cookie(&state, &user.id).await?;

@@ -37,6 +37,8 @@ pub struct UserRow {
     pub plan: String,
     pub api_key_hash: Option<String>,
     pub api_key_prefix: Option<String>,
+    pub is_admin: i64,
+    pub is_disabled: i64,
     pub created_at: String,
 }
 
@@ -46,6 +48,8 @@ pub struct UserDto {
     pub email: String,
     pub plan: String,
     pub api_key_prefix: Option<String>,
+    pub is_admin: bool,
+    pub is_disabled: bool,
     pub created_at: String,
 }
 
@@ -56,9 +60,30 @@ impl From<&UserRow> for UserDto {
             email: u.email.clone(),
             plan: u.plan.clone(),
             api_key_prefix: u.api_key_prefix.clone(),
+            is_admin: u.is_admin != 0,
+            is_disabled: u.is_disabled != 0,
             created_at: u.created_at.clone(),
         }
     }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AdminUserItemDto {
+    pub id: String,
+    pub email: String,
+    pub plan: String,
+    pub is_admin: bool,
+    pub is_disabled: bool,
+    pub monitor_count: i64,
+    pub created_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct AdminStatsDto {
+    pub total_users: i64,
+    pub pro_users: i64,
+    pub disabled_users: i64,
+    pub total_monitors: i64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
