@@ -1,6 +1,6 @@
 use axum::extract::{Path, State};
-use axum::http::StatusCode;
-use axum::response::Html;
+use axum::http::{header, StatusCode};
+use axum::response::{Html, IntoResponse};
 use axum::Json;
 use serde::Serialize;
 use sqlx::FromRow;
@@ -13,6 +13,8 @@ use crate::routes::{api_err, compute_daily_bars_and_uptime_with_counts, ApiResul
 use crate::scheduler::record_heartbeat_ping;
 use crate::AppState;
 
+const LANDING_HTML: &str = include_str!("../../assets/landing.html");
+const HERO_WEBP: &[u8] = include_bytes!("../../assets/hero.webp");
 const INDEX_HTML: &str = include_str!("../../assets/index.html");
 const STATUS_HTML: &str = include_str!("../../assets/status.html");
 
@@ -29,6 +31,28 @@ fn html_escape(input: &str) -> String {
         }
     }
     out
+}
+
+pub async fn serve_landing(State(state): State<AppState>) -> Html<String> {
+    let rendered = LANDING_HTML
+        .replace("{{APP_NAME}}", &html_escape(&state.config.app_name))
+        .replace("{{REPO_URL}}", &html_escape(&state.config.repo_url))
+        .replace("{{CONTACT_URL}}", &html_escape(&state.config.contact_url));
+    Html(rendered)
+}
+
+pub async fn serve_hero_image() -> impl IntoResponse {
+    (
+        StatusCode::OK,
+        [
+            (header::CONTENT_TYPE, "image/webp"),
+            (
+                header::CACHE_CONTROL,
+                "public, max-age=31536000, immutable",
+            ),
+        ],
+        HERO_WEBP,
+    )
 }
 
 pub async fn serve_dashboard(State(state): State<AppState>) -> Html<String> {
@@ -115,6 +139,9 @@ pub struct PublicConfigResponse {
     pub app_name: String,
     pub app_url: String,
     pub allow_registration: bool,
+    pub self_hosted_unlimited: bool,
+    pub repo_url: String,
+    pub contact_url: String,
 }
 
 pub async fn public_config(State(state): State<AppState>) -> Json<PublicConfigResponse> {
@@ -122,6 +149,9 @@ pub async fn public_config(State(state): State<AppState>) -> Json<PublicConfigRe
         app_name: state.config.app_name.clone(),
         app_url: state.config.app_url.clone(),
         allow_registration: state.config.allow_registration,
+        self_hosted_unlimited: state.config.self_hosted_unlimited,
+        repo_url: state.config.repo_url.clone(),
+        contact_url: state.config.contact_url.clone(),
     })
 }
 

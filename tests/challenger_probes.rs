@@ -36,6 +36,10 @@ fn make_test_config(
         raw_retention_days: 7,
         allow_private_targets: false,
         admin_emails: Vec::new(),
+        self_hosted_unlimited: false,
+        contact_url: "mailto:lamminhkhang123a@gmail.com?subject=PulseRust%20Pro%20Upgrade"
+            .to_string(),
+        repo_url: "https://github.com/KhangLama/pulserust".to_string(),
     }
     .with_allow_private_targets_for_test(allow_private_targets)
 }

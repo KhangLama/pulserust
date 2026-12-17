@@ -1,0 +1,927 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>{{APP_NAME}} - Uptime, SSL &amp; Web-Change Monitoring</title>
+  <meta name="description" content="Single-binary Rust uptime, TLS expiry, CSS web-change, and cron heartbeat monitoring. Start free on hosted cloud or self-host unlimited open-source." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%23f97316'/%3E%3Cpolyline points='20 12 17 12 14.5 19 9.5 5 7 12 4 12' fill='none' stroke='%2309090b' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+  <script>
+    (() => {
+      try {
+        var saved = localStorage.getItem('pulserust_theme');
+        var theme = (saved === 'light' || saved === 'dark')
+          ? saved
+          : (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark');
+        document.documentElement.setAttribute('data-theme', theme);
+      } catch (_) {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      }
+    })();
+  </script>
+  <style>
+    :root,
+    [data-theme="dark"] {
+      --bg-base: #09090b;
+      --bg-surface: #111115;
+      --bg-elevated: #18181d;
+      --bg-hover: #202027;
+      --border: #27272f;
+      --border-strong: #3a3a46;
+      --text-primary: #f4f4f5;
+      --text-secondary: #a1a1aa;
+      --text-muted: #8e8e98;
+      --accent: #f97316;
+      --accent-hover: #ea580c;
+      --accent-text: #fb923c;
+      --accent-on: #09090b;
+      --accent-soft: rgba(249, 115, 22, 0.14);
+      --topbar-bg: rgba(9, 9, 11, 0.90);
+      --green-text: #4ade80;
+      --green-soft: rgba(34, 197, 94, 0.14);
+      --amber-text: #fbbf24;
+      --red-text: #f87171;
+      --code-text: #fdba74;
+      --shadow-lg: 0 20px 46px rgba(9, 9, 11, 0.58);
+      --radius: 12px;
+      --radius-sm: 6px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    [data-theme="light"] {
+      --bg-base: #f4f4f5;
+      --bg-surface: #fafafa;
+      --bg-elevated: #ececef;
+      --bg-hover: #e4e4e7;
+      --border: #d4d4d8;
+      --border-strong: #a1a1aa;
+      --text-primary: #18181b;
+      --text-secondary: #3f3f46;
+      --text-muted: #52525b;
+      --accent: #f97316;
+      --accent-hover: #ea580c;
+      --accent-text: #9a3412;
+      --accent-on: #09090b;
+      --accent-soft: rgba(249, 115, 22, 0.12);
+      --topbar-bg: rgba(244, 244, 245, 0.92);
+      --green-text: #166534;
+      --green-soft: rgba(22, 163, 74, 0.12);
+      --amber-text: #92400e;
+      --red-text: #991b1b;
+      --code-text: #9a3412;
+      --shadow-lg: 0 18px 40px rgba(24, 24, 27, 0.08);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 15px;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100dvh;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    button {
+      font-family: inherit;
+      font-size: inherit;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 9px 16px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border);
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+    }
+    .btn:hover:not(:disabled) {
+      background: var(--bg-hover);
+      border-color: var(--border-strong);
+    }
+    .btn:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+    .btn-primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-on);
+      font-weight: 600;
+    }
+    .btn-primary:hover:not(:disabled) {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+    .btn-sm {
+      padding: 6px 11px;
+      font-size: 13px;
+    }
+    .btn-icon {
+      padding: 6px;
+      width: 34px;
+      height: 34px;
+    }
+
+    /* Topbar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: var(--topbar-bg);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1160px;
+      margin: 0 auto;
+      padding: 0 24px;
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 17px;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+      flex-shrink: 0;
+    }
+    .brand-icon {
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, var(--accent), var(--accent-hover));
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--accent-on);
+      flex-shrink: 0;
+    }
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .nav-link {
+      padding: 6px 11px;
+      border-radius: var(--radius-sm);
+      color: var(--text-secondary);
+      font-size: 14px;
+      font-weight: 500;
+      white-space: nowrap;
+      transition: color 0.15s ease, background 0.15s ease, transform 0.1s ease;
+    }
+    .nav-link:hover {
+      color: var(--text-primary);
+      background: var(--bg-elevated);
+    }
+    .nav-link:active {
+      transform: scale(0.98);
+    }
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    /* Container & Sections */
+    .shell {
+      max-width: 1160px;
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+    .section {
+      padding: 72px 0;
+      border-top: 1px solid var(--border);
+    }
+    .section-head {
+      margin-bottom: 28px;
+      max-width: 60ch;
+    }
+    .section-title {
+      margin: 0 0 8px;
+      font-size: clamp(24px, 3vw, 32px);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.15;
+    }
+    .section-sub {
+      margin: 0;
+      color: var(--text-secondary);
+      font-size: 15px;
+    }
+
+    /* Hero */
+    .hero {
+      min-height: calc(100dvh - 64px);
+      display: flex;
+      align-items: center;
+      padding: 40px 0 56px;
+    }
+    .hero-grid {
+      width: 100%;
+      display: grid;
+      grid-template-columns: minmax(0, 1.12fr) minmax(0, 0.88fr);
+      gap: 48px;
+      align-items: center;
+    }
+    .hero-copy {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+      animation: fadeUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+    .hero-eyebrow {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: var(--accent-text);
+    }
+    .hero-h1 {
+      margin: 0;
+      font-size: clamp(34px, 4.4vw, 52px);
+      font-weight: 700;
+      letter-spacing: -0.035em;
+      line-height: 1.07;
+      max-width: 17ch;
+    }
+    .hero-sub {
+      margin: 0;
+      font-size: 16px;
+      line-height: 1.6;
+      color: var(--text-secondary);
+      max-width: 48ch;
+    }
+    .hero-ctas {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-top: 4px;
+    }
+    .hero-media {
+      margin: 0;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      box-shadow: var(--shadow-lg);
+      animation: fadeUp 0.28s cubic-bezier(0.16, 1, 0.3, 1) 0.05s both;
+    }
+    .hero-media img {
+      display: block;
+      width: 100%;
+      height: auto;
+      aspect-ratio: 4 / 3;
+      object-fit: cover;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Capabilities Asymmetric Bento */
+    .bento-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .bento-row-a {
+      display: grid;
+      grid-template-columns: 7fr 5fr;
+      gap: 14px;
+    }
+    .bento-row-b {
+      display: grid;
+      grid-template-columns: 5fr 7fr;
+      gap: 14px;
+    }
+    .bento-cell {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 22px 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 0;
+    }
+    .bento-cell.tinted {
+      background: linear-gradient(150deg, var(--accent-soft), var(--bg-surface) 58%);
+      border-color: var(--border-strong);
+    }
+    .bento-cell.elevated {
+      background: var(--bg-elevated);
+    }
+    .bento-tag {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--accent-text);
+    }
+    .bento-title {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: -0.015em;
+    }
+    .bento-desc {
+      margin: 0;
+      font-size: 14px;
+      color: var(--text-secondary);
+      line-height: 1.55;
+    }
+    .bento-meta {
+      margin-top: auto;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* Self-Host Section */
+    .selfhost-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+      gap: 32px;
+      align-items: start;
+    }
+    .ledger-list {
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .ledger-item {
+      border-top: 1px solid var(--border);
+      padding-top: 14px;
+    }
+    .ledger-item h3 {
+      margin: 0 0 4px;
+      font-size: 15px;
+      font-weight: 600;
+    }
+    .ledger-item p {
+      margin: 0;
+      font-size: 14px;
+      color: var(--text-secondary);
+    }
+    .code-panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      min-width: 0;
+    }
+    .code-panel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 14px;
+      background: var(--bg-elevated);
+      border-bottom: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+    .code-panel pre {
+      margin: 0;
+      padding: 16px;
+      overflow-x: auto;
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      line-height: 1.55;
+      color: var(--code-text);
+    }
+
+    /* Plans Section */
+    .plans-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 16px;
+      align-items: stretch;
+    }
+    .plan-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      min-width: 0;
+    }
+    .plan-card.featured {
+      border-top: 2px solid var(--accent);
+      box-shadow: var(--shadow-lg);
+    }
+    .plan-card.open-source {
+      background: var(--bg-elevated);
+    }
+    .plan-label {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-muted);
+    }
+    .plan-card.featured .plan-label {
+      color: var(--accent-text);
+    }
+    .plan-card.open-source .plan-label {
+      color: var(--green-text);
+    }
+    .plan-name {
+      margin: 2px 0 4px;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .plan-price {
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+    }
+    .plan-price span {
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-muted);
+    }
+    .plan-desc {
+      margin: 0;
+      font-size: 13.5px;
+      color: var(--text-secondary);
+    }
+    .plan-specs {
+      list-style: none;
+      margin: 0;
+      padding: 14px 0 0;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      font-size: 13.5px;
+      color: var(--text-secondary);
+    }
+    .plan-specs li {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .plan-specs strong {
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 12.5px;
+      font-weight: 600;
+      text-align: right;
+    }
+    .plan-cta {
+      margin-top: auto;
+      padding-top: 8px;
+    }
+    .plan-cta .btn {
+      width: 100%;
+    }
+
+    /* Footer */
+    .footer {
+      border-top: 1px solid var(--border);
+      padding: 28px 0 40px;
+    }
+    .footer-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+    .footer-links {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      flex-wrap: wrap;
+    }
+    .footer-links a:hover {
+      color: var(--text-primary);
+      text-decoration: underline;
+    }
+
+    @media (max-width: 959px) {
+      .hero {
+        min-height: auto;
+        padding: 32px 0 44px;
+      }
+      .hero-grid,
+      .bento-row-a,
+      .bento-row-b,
+      .selfhost-grid,
+      .plans-grid {
+        grid-template-columns: 1fr;
+      }
+      .section {
+        padding: 52px 0;
+      }
+    }
+
+    @media (max-width: 639px) {
+      .shell,
+      .topbar-inner {
+        padding-left: 16px;
+        padding-right: 16px;
+      }
+      .nav-links {
+        display: none;
+      }
+      .section {
+        padding: 40px 0;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html {
+        scroll-behavior: auto;
+      }
+      *, *::before, *::after {
+        animation: none !important;
+        transition: none !important;
+      }
+      .btn:active:not(:disabled),
+      .nav-link:active {
+        transform: none !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="/" class="brand">
+        <span class="brand-icon" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+        </span>
+        <span class="js-app-name">{{APP_NAME}}</span>
+      </a>
+
+      <nav class="nav-links" aria-label="Landing navigation">
+        <a href="#capabilities" class="nav-link">Capabilities</a>
+        <a href="#self-host" class="nav-link">Self-Host</a>
+        <a href="#plans" class="nav-link">Plans</a>
+      </nav>
+
+      <div class="topbar-actions">
+        <button type="button" id="landing-theme-toggle" class="btn btn-icon" aria-label="Toggle theme" title="Toggle theme"></button>
+        <a href="/login" id="nav-login-link" class="btn btn-sm">Sign In</a>
+        <a href="/signup" id="nav-signup-link" class="btn btn-sm btn-primary">Start Free</a>
+        <a href="/app" id="nav-dashboard-link" class="btn btn-sm btn-primary hidden">Open Dashboard</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero -->
+    <section class="hero">
+      <div class="shell">
+        <div class="hero-grid">
+          <div class="hero-copy">
+            <span class="hero-eyebrow">Open-Source Rust Monitoring</span>
+            <h1 class="hero-h1">Uptime, TLS, and page-change monitoring in one binary.</h1>
+            <p class="hero-sub">Monitor HTTP endpoints, SSL expiry, CSS selector diffs, and cron heartbeats. Use hosted free or self-host unlimited.</p>
+            <div class="hero-ctas">
+              <a href="/signup" id="hero-primary-cta" class="btn btn-primary">Start Free</a>
+              <a href="{{REPO_URL}}" target="_blank" rel="noopener noreferrer" class="btn">Self-Host on GitHub</a>
+            </div>
+          </div>
+
+          <figure class="hero-media">
+            <img src="/assets/hero.webp" width="960" height="720" alt="Dark obsidian architectural hardware sculpture with a burnt-orange telemetry pulse waveform" />
+          </figure>
+        </div>
+      </div>
+    </section>
+
+    <!-- Capabilities -->
+    <section id="capabilities" class="section">
+      <div class="shell">
+        <div class="section-head">
+          <h2 class="section-title">Four monitoring engines inside one process.</h2>
+          <p class="section-sub">Built to catch outages, expiring certificates, silent DOM changes, and missed cron jobs without false positives.</p>
+        </div>
+
+        <div class="bento-stack">
+          <div class="bento-row-a">
+            <article class="bento-cell tinted">
+              <span class="bento-tag">HTTP + TLS</span>
+              <h3 class="bento-title">Endpoint Uptime &amp; X.509 Expiry</h3>
+              <p class="bento-desc">Checks HTTP status codes, keyword assertions, and real leaf TLS certificates via rustls before expiration breaks traffic. Confirmation retries verify consecutive failures before opening an incident.</p>
+              <div class="bento-meta">GET/POST/HEAD | SSL countdown | Retry confirmation</div>
+            </article>
+
+            <article class="bento-cell">
+              <span class="bento-tag">Web-Change</span>
+              <h3 class="bento-title">CSS Selector Content Diffs</h3>
+              <p class="bento-desc">Extracts text matching any CSS selector, normalizes whitespace, hashes with SHA-256, and records before/after diffs when prices or announcements change.</p>
+              <div class="bento-meta">CSS selector | SHA-256 snapshot | Diff viewer</div>
+            </article>
+          </div>
+
+          <div class="bento-row-b">
+            <article class="bento-cell">
+              <span class="bento-tag">Heartbeat</span>
+              <h3 class="bento-title">Dead-Man's-Switch Cron Watchdog</h3>
+              <p class="bento-desc">Each job receives a unique ping endpoint. If your backup script or scheduled worker fails to check in within its interval, an outage alert fires automatically.</p>
+              <div class="bento-meta">POST /api/heartbeat/:token | Zero inbound firewall</div>
+            </article>
+
+            <article class="bento-cell elevated">
+              <span class="bento-tag">Alerts &amp; Trust</span>
+              <h3 class="bento-title">Instant Alerts &amp; 90-Day Status Pages</h3>
+              <p class="bento-desc">Dispatch downtime, recovery, SSL, and content-change notifications to Telegram, Discord, or HMAC-signed Webhooks, and publish live 90-day uptime pages per slug.</p>
+              <div class="bento-meta">Telegram | Discord | HMAC-SHA256 | /status/:slug</div>
+            </article>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Self-Host Architecture -->
+    <section id="self-host" class="section">
+      <div class="shell">
+        <div class="section-head">
+          <h2 class="section-title">Deploy on a small VM, own your limits.</h2>
+          <p class="section-sub">Compiled with Rust, Axum, and SQLite WAL so self-hosted instances run under ~15 MB RAM with zero external broker dependencies.</p>
+        </div>
+
+        <div class="selfhost-grid">
+          <div class="ledger-list">
+            <div class="ledger-item">
+              <h3>Single Container, Zero Sidecars</h3>
+              <p>Web server, Tokio scheduler, TLS checker, and embedded dashboard ship in one binary backed by a single SQLite WAL file on <code>/data</code>.</p>
+            </div>
+            <div class="ledger-item">
+              <h3>Strict SSRF &amp; Auth Hardening</h3>
+              <p>DNS-pinned checks block loopback, RFC1918 LAN, and cloud metadata IPs. Passwords use Argon2id and API keys are stored as SHA-256 hashes.</p>
+            </div>
+            <div class="ledger-item">
+              <h3>Unrestricted When You Self-Host</h3>
+              <p>Set <code>SELF_HOSTED_UNLIMITED=true</code> (enabled by default in <code>docker-compose.yml</code>) to unlock 10s check intervals and remove hosted monitor caps.</p>
+            </div>
+          </div>
+
+          <div class="code-panel">
+            <div class="code-panel-head">
+              <span>docker-compose.yml</span>
+              <button type="button" id="btn-copy-compose" class="btn btn-sm">Copy</button>
+            </div>
+            <pre id="compose-snippet">services:
+  pulserust:
+    build: .
+    ports:
+      - "8080:8080"
+    volumes:
+      - pulserust_data:/data
+    environment:
+      PORT: 8080
+      DATABASE_URL: sqlite:///data/pulserust.db?mode=rwc
+      APP_NAME: PulseRust
+      APP_URL: https://status.yourdomain.com
+      APP_SECRET: replace-with-64-char-random-hex
+      ALLOW_REGISTRATION: "true"
+      SELF_HOSTED_UNLIMITED: "true"
+volumes:
+  pulserust_data:</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Hosted vs Self-Hosted Plans -->
+    <section id="plans" class="section">
+      <div class="shell">
+        <div class="section-head">
+          <h2 class="section-title">Hosted convenience or full self-hosted control.</h2>
+          <p class="section-sub">Try the hosted service free with sensible guardrails, contact to unlock Pro capacity, or run the open-source binary yourself without limits.</p>
+        </div>
+
+        <div class="plans-grid">
+          <article class="plan-card">
+            <div>
+              <div class="plan-label">Hosted SaaS</div>
+              <h3 class="plan-name">Hosted Free</h3>
+              <div class="plan-price">$0 <span>/ forever</span></div>
+            </div>
+            <p class="plan-desc">Start monitoring immediately on our managed instance without provisioning a server.</p>
+            <ul class="plan-specs">
+              <li><span>Monitors</span><strong>5 max</strong></li>
+              <li><span>Min check interval</span><strong>60 seconds</strong></li>
+              <li><span>Raw check retention</span><strong>7 days</strong></li>
+              <li><span>Monitor types</span><strong>HTTP, Web-Change, Heartbeat</strong></li>
+              <li><span>Alerts &amp; Status Pages</span><strong>Included</strong></li>
+            </ul>
+            <div class="plan-cta">
+              <a href="/signup" id="plan-free-cta" class="btn">Start Free</a>
+            </div>
+          </article>
+
+          <article class="plan-card featured">
+            <div>
+              <div class="plan-label">Hosted SaaS</div>
+              <h3 class="plan-name">Hosted Pro</h3>
+              <div class="plan-price">Contact <span>/ custom upgrade</span></div>
+            </div>
+            <p class="plan-desc">Built for production teams needing faster probes, higher quotas, and longer history on our hosted cloud.</p>
+            <ul class="plan-specs">
+              <li><span>Monitors</span><strong>100 max</strong></li>
+              <li><span>Min check interval</span><strong>30 seconds</strong></li>
+              <li><span>Raw check retention</span><strong>30 days + 90d rollups</strong></li>
+              <li><span>Monitor types</span><strong>HTTP, Web-Change, Heartbeat</strong></li>
+              <li><span>Activation</span><strong>Instant via Admin</strong></li>
+            </ul>
+            <div class="plan-cta">
+              <a href="{{CONTACT_URL}}" id="plan-pro-cta" class="btn btn-primary">Contact to Upgrade</a>
+            </div>
+          </article>
+
+          <article class="plan-card open-source">
+            <div>
+              <div class="plan-label">Open Source</div>
+              <h3 class="plan-name">Self-Hosted</h3>
+              <div class="plan-price">$0 <span>/ MIT License</span></div>
+            </div>
+            <p class="plan-desc">Your hardware, your SQLite database, your rules. Zero SaaS limits when <code>SELF_HOSTED_UNLIMITED=true</code>.</p>
+            <ul class="plan-specs">
+              <li><span>Monitors</span><strong>Unlimited (10,000+)</strong></li>
+              <li><span>Min check interval</span><strong>10 seconds</strong></li>
+              <li><span>Raw check retention</span><strong>Configurable</strong></li>
+              <li><span>Deploy targets</span><strong>Docker, Dokploy, VPS</strong></li>
+              <li><span>Source code</span><strong>MIT Open Source</strong></li>
+            </ul>
+            <div class="plan-cta">
+              <a href="{{REPO_URL}}" target="_blank" rel="noopener noreferrer" class="btn">Self-Host on GitHub</a>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="shell">
+      <div class="footer-inner">
+        <span><strong class="js-app-name">{{APP_NAME}}</strong>, Open-Source Monitoring</span>
+        <div class="footer-links">
+          <a href="/login">Sign In</a>
+          <a href="/signup">Create Account</a>
+          <a href="{{REPO_URL}}" target="_blank" rel="noopener noreferrer">GitHub</a>
+          <a href="{{CONTACT_URL}}">Contact</a>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const $ = (id) => document.getElementById(id);
+
+      function getCurrentTheme() {
+        return document.documentElement.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
+      }
+
+      function renderThemeIcon() {
+        const btn = $('landing-theme-toggle');
+        if (!btn) return;
+        const isLight = getCurrentTheme() === 'light';
+        btn.setAttribute('aria-label', isLight ? 'Switch to dark mode' : 'Switch to light mode');
+        btn.setAttribute('title', isLight ? 'Switch to dark mode' : 'Switch to light mode');
+        btn.innerHTML = isLight
+          ? '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>'
+          : '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>';
+      }
+
+      function toggleTheme() {
+        const next = getCurrentTheme() === 'dark' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', next);
+        try {
+          localStorage.setItem('pulserust_theme', next);
+        } catch (_) {}
+        renderThemeIcon();
+      }
+
+      renderThemeIcon();
+      const themeBtn = $('landing-theme-toggle');
+      if (themeBtn) {
+        themeBtn.addEventListener('click', toggleTheme);
+      }
+
+      const copyBtn = $('btn-copy-compose');
+      if (copyBtn) {
+        copyBtn.addEventListener('click', async () => {
+          const text = $('compose-snippet') ? $('compose-snippet').textContent : '';
+          try {
+            if (navigator.clipboard && window.isSecureContext) {
+              await navigator.clipboard.writeText(text);
+            } else {
+              const ta = document.createElement('textarea');
+              ta.value = text;
+              ta.style.position = 'fixed';
+              ta.style.left = '-9999px';
+              document.body.appendChild(ta);
+              ta.select();
+              document.execCommand('copy');
+              ta.remove();
+            }
+            copyBtn.textContent = 'Copied';
+            setTimeout(() => { copyBtn.textContent = 'Copy'; }, 1800);
+          } catch (_) {
+            copyBtn.textContent = 'Copy failed';
+            setTimeout(() => { copyBtn.textContent = 'Copy'; }, 1800);
+          }
+        });
+      }
+
+      fetch('/api/public/config', { credentials: 'same-origin' })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((cfg) => {
+          if (!cfg) return;
+          if (cfg.allow_registration === false) {
+            const signupLink = $('nav-signup-link');
+            if (signupLink) signupLink.classList.add('hidden');
+          }
+        })
+        .catch(() => null);
+
+      fetch('/api/auth/me', { credentials: 'same-origin' })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((me) => {
+          if (!me || !me.user) return;
+          if ($('nav-login-link')) $('nav-login-link').classList.add('hidden');
+          if ($('nav-signup-link')) $('nav-signup-link').classList.add('hidden');
+          if ($('nav-dashboard-link')) $('nav-dashboard-link').classList.remove('hidden');
+          const heroCta = $('hero-primary-cta');
+          if (heroCta) {
+            heroCta.href = '/app';
+            heroCta.textContent = 'Open Dashboard';
+          }
+          const freeCta = $('plan-free-cta');
+          if (freeCta) {
+            freeCta.href = '/app';
+            freeCta.textContent = 'Open Dashboard';
+          }
+        })
+        .catch(() => null);
+    })();
+  </script>
+</body>
+</html>

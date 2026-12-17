@@ -26,6 +26,10 @@ fn make_test_config(allow_private_targets: bool, allow_registration: bool, app_n
         raw_retention_days: 7,
         allow_private_targets: false,
         admin_emails: Vec::new(),
+        self_hosted_unlimited: false,
+        contact_url: "mailto:lamminhkhang123a@gmail.com?subject=PulseRust%20Pro%20Upgrade"
+            .to_string(),
+        repo_url: "https://github.com/KhangLama/pulserust".to_string(),
     }
     .with_allow_private_targets_for_test(allow_private_targets)
 }
@@ -1820,7 +1824,7 @@ async fn public_status_overall_uptime_90d_pct_empty_and_weighted_aggregate() {
 async fn ui_light_contrast_tokens_and_static_invariants_regression() {
     let app = setup_app(false, true, "PulseRust").await;
 
-    for uri in ["/", "/status/regression-check"] {
+    for uri in ["/", "/app", "/login", "/signup", "/status/regression-check"] {
         let (status, _, bytes) = send_req(
             &app,
             Request::builder().uri(uri).body(Body::empty()).unwrap(),
@@ -1871,5 +1875,105 @@ async fn ui_light_contrast_tokens_and_static_invariants_regression() {
                 "missing required hook '{required_hook}' in {uri}"
             );
         }
+    }
+}
+
+#[tokio::test]
+async fn landing_page_routes_hero_asset_and_self_hosted_unlimited_quotas() {
+    let app = setup_app(false, true, "PulseRust").await;
+
+    // 1. Landing page at / renders branding, repo/contact links, and auth entry links
+    let (status, _, bytes) = send_req(
+        &app,
+        Request::builder().uri("/").body(Body::empty()).unwrap(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let landing_html = String::from_utf8(bytes).unwrap();
+    for expected in [
+        "Start Free",
+        "/login",
+        "/signup",
+        "https://github.com/KhangLama/pulserust",
+        "mailto:lamminhkhang123a@gmail.com",
+        "SELF_HOSTED_UNLIMITED",
+    ] {
+        assert!(
+            landing_html.contains(expected),
+            "missing '{expected}' in landing HTML"
+        );
+    }
+    assert!(!landing_html.contains("{{APP_NAME}}"));
+    assert!(!landing_html.contains("{{REPO_URL}}"));
+    assert!(!landing_html.contains("{{CONTACT_URL}}"));
+
+    // 2. SPA routes /app, /login, /signup serve dashboard/auth HTML
+    for route in ["/app", "/login", "/signup"] {
+        let (status, _, bytes) = send_req(
+            &app,
+            Request::builder().uri(route).body(Body::empty()).unwrap(),
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "expected 200 on {route}");
+        let html = String::from_utf8(bytes).unwrap();
+        assert!(html.contains("auth-form"), "missing auth-form on {route}");
+        assert!(html.contains("app-view"), "missing app-view on {route}");
+    }
+
+    // 3. Embedded hero WebP asset serves with image/webp
+    let (status, headers, hero_bytes) = send_req(
+        &app,
+        Request::builder()
+            .uri("/assets/hero.webp")
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        headers
+            .get(header::CONTENT_TYPE)
+            .and_then(|v| v.to_str().ok()),
+        Some("image/webp")
+    );
+    assert!(hero_bytes.len() > 1000, "hero.webp unexpectedly small");
+
+    // 4. SELF_HOSTED_UNLIMITED=true unlocks 10,000 monitors & 10s interval even on free plan
+    let mut unlimited_cfg = make_test_config(false, true, "PulseRust");
+    unlimited_cfg.self_hosted_unlimited = true;
+    let unlimited_state = init_app_state(unlimited_cfg)
+        .await
+        .expect("init unlimited state");
+    let unlimited_app = build_router(unlimited_state);
+
+    let (status, _, pub_cfg) =
+        send_json(&unlimited_app, "GET", "/api/public/config", None, None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(pub_cfg["self_hosted_unlimited"], true);
+
+    let (cookie, reg_body) =
+        register_user(&unlimited_app, "selfhoster@example.com", "password123").await;
+    assert_eq!(reg_body["user"]["plan"], "free");
+    assert_eq!(reg_body["quotas"]["max_monitors"], 10000);
+    assert_eq!(reg_body["quotas"]["min_interval_secs"], 10);
+
+    for idx in 1..=6 {
+        let (status, _, mon_body) = send_json(
+            &unlimited_app,
+            "POST",
+            "/api/monitors",
+            Some(("Cookie", &cookie)),
+            Some(json!({
+                "name": format!("SelfHost HB {idx}"),
+                "monitor_type": "heartbeat",
+                "interval_secs": 10
+            })),
+        )
+        .await;
+        assert_eq!(
+            status,
+            StatusCode::CREATED,
+            "expected unlimited mode to allow monitor #{idx} at 10s interval: {mon_body}"
+        );
     }
 }

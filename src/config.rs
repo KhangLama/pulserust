@@ -14,6 +14,9 @@ pub struct Config {
     pub raw_retention_days: i64,
     pub allow_private_targets: bool,
     pub admin_emails: Vec<String>,
+    pub self_hosted_unlimited: bool,
+    pub contact_url: String,
+    pub repo_url: String,
 }
 
 impl Config {
@@ -78,6 +81,25 @@ impl Config {
             })
             .unwrap_or_default();
 
+        let self_hosted_unlimited = env::var("SELF_HOSTED_UNLIMITED")
+            .ok()
+            .map(|v| parse_bool_env(&v, false))
+            .unwrap_or(false);
+
+        let contact_url = env::var("CONTACT_URL")
+            .ok()
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty())
+            .unwrap_or_else(|| {
+                "mailto:lamminhkhang123a@gmail.com?subject=PulseRust%20Pro%20Upgrade".to_string()
+            });
+
+        let repo_url = env::var("REPO_URL")
+            .ok()
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty())
+            .unwrap_or_else(|| "https://github.com/KhangLama/pulserust".to_string());
+
         Self {
             port,
             database_url,
@@ -90,6 +112,9 @@ impl Config {
             // Production invariant: never read an SSRF bypass flag from environment variables.
             allow_private_targets: false,
             admin_emails,
+            self_hosted_unlimited,
+            contact_url,
+            repo_url,
         }
     }
 

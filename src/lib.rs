@@ -56,7 +56,11 @@ pub fn build_router(state: AppState) -> Router {
 
     Router::new()
         // Embedded UI & Public endpoints
-        .route("/", get(routes::public::serve_dashboard))
+        .route("/", get(routes::public::serve_landing))
+        .route("/app", get(routes::public::serve_dashboard))
+        .route("/login", get(routes::public::serve_dashboard))
+        .route("/signup", get(routes::public::serve_dashboard))
+        .route("/assets/hero.webp", get(routes::public::serve_hero_image))
         .route("/status/{slug}", get(routes::public::serve_status_page))
         .route("/health", get(routes::public::health))
         .route("/api/public/config", get(routes::public::public_config))

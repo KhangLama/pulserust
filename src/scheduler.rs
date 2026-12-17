@@ -579,6 +579,9 @@ pub async fn run_maintenance_once(
             raw_retention_days,
             allow_private_targets: false,
             admin_emails: Vec::new(),
+            self_hosted_unlimited: false,
+            contact_url: String::new(),
+            repo_url: String::new(),
         };
         let quotas = quotas_for_plan(plan, &dummy_cfg);
         let cutoff_dt = now - ChronoDuration::days(quotas.raw_retention_days);

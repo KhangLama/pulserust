@@ -263,6 +263,14 @@ pub fn generate_api_key() -> (String, String, String) {
 }
 
 pub fn quotas_for_plan(plan: &str, config: &Config) -> QuotasDto {
+    if config.self_hosted_unlimited {
+        return QuotasDto {
+            max_monitors: 10_000,
+            min_interval_secs: 10,
+            raw_retention_days: config.raw_retention_days.max(30),
+        };
+    }
+
     match plan {
         "pro" => QuotasDto {
             max_monitors: 100,
