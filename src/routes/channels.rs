@@ -8,7 +8,10 @@ use uuid::Uuid;
 use crate::models::{now_utc_rfc3339, ChannelDto, NotificationChannelRow};
 use crate::notifier::{send_channel_alert, AlertEvent};
 use crate::routes::{api_err, ApiResult};
-use crate::security::{validate_target_url, AuthUser};
+use crate::security::{
+    validate_discord_webhook_url, validate_target_url, validate_telegram_bot_token,
+    validate_telegram_chat_id, AuthUser,
+};
 use crate::AppState;
 
 #[derive(Deserialize)]
@@ -69,19 +72,29 @@ pub async fn create_channel(
                 .get("bot_token")
                 .and_then(|v| v.as_str())
                 .map(str::trim)
-                .filter(|s| !s.is_empty());
+                .filter(|s| !s.is_empty())
+                .ok_or_else(|| {
+                    api_err(
+                        StatusCode::BAD_REQUEST,
+                        "Telegram channel requires bot_token and chat_id",
+                    )
+                })?;
             let chat_id = payload
                 .config
                 .get("chat_id")
                 .and_then(|v| v.as_str())
                 .map(str::trim)
-                .filter(|s| !s.is_empty());
-            if bot_token.is_none() || chat_id.is_none() {
-                return Err(api_err(
-                    StatusCode::BAD_REQUEST,
-                    "Telegram channel requires bot_token and chat_id",
-                ));
-            }
+                .filter(|s| !s.is_empty())
+                .ok_or_else(|| {
+                    api_err(
+                        StatusCode::BAD_REQUEST,
+                        "Telegram channel requires bot_token and chat_id",
+                    )
+                })?;
+            validate_telegram_bot_token(bot_token)
+                .map_err(|e| api_err(StatusCode::BAD_REQUEST, e))?;
+            validate_telegram_chat_id(chat_id)
+                .map_err(|e| api_err(StatusCode::BAD_REQUEST, e))?;
         }
         "discord" => {
             let webhook_url = payload
@@ -94,9 +107,9 @@ pub async fn create_channel(
                     api_err(StatusCode::BAD_REQUEST, "Discord channel requires webhook_url")
                 })?;
 
-            validate_target_url(webhook_url, state.config.allow_private_targets)
+            validate_discord_webhook_url(webhook_url, state.config.allow_private_targets)
                 .await
-                .map_err(|e| api_err(StatusCode::BAD_REQUEST, e.to_string()))?;
+                .map_err(|e| api_err(StatusCode::BAD_REQUEST, e))?;
         }
         "webhook" => {
             let url = payload
@@ -183,6 +196,13 @@ pub async fn test_channel(
     auth_user: AuthUser,
     Path(id): Path<String>,
 ) -> ApiResult<Json<TestChannelResponse>> {
+    if !state.channel_test_limiter.check(&auth_user.id).await {
+        return Err(api_err(
+            StatusCode::TOO_MANY_REQUESTS,
+            "Too many test alerts; please wait a moment",
+        ));
+    }
+
     let row: NotificationChannelRow =
         sqlx::query_as("SELECT * FROM notification_channels WHERE id = ? AND user_id = ?")
             .bind(&id)

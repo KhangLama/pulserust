@@ -3,9 +3,11 @@ use std::time::Duration;
 use serde::Serialize;
 use serde_json::Value;
 
-use crate::checker::{build_pinned_http_client, ensure_rustls_provider};
+use crate::checker::{build_pinned_http_client, ensure_rustls_provider, read_bounded_text};
 use crate::models::{now_utc_rfc3339, NotificationChannelRow};
-use crate::security::{hmac_sha256_hex, validate_target_url};
+use crate::security::{
+    hmac_sha256_hex, validate_telegram_bot_token, validate_telegram_chat_id, validate_target_url,
+};
 
 #[derive(Debug, Clone)]
 pub enum AlertEvent {
@@ -252,8 +254,13 @@ async fn send_once(
                 .filter(|s| !s.is_empty())
                 .ok_or_else(|| "Missing telegram chat_id".to_string())?;
 
+            validate_telegram_bot_token(bot_token)?;
+            validate_telegram_chat_id(chat_id)?;
+
             let url = format!("https://api.telegram.org/bot{bot_token}/sendMessage");
             let client = reqwest::Client::builder()
+                .no_proxy()
+                .redirect(reqwest::redirect::Policy::none())
                 .timeout(timeout)
                 .build()
                 .map_err(|e| format!("Failed building Telegram client: {e}"))?;
@@ -273,7 +280,7 @@ async fn send_once(
 
             if !resp.status().is_success() {
                 let status = resp.status();
-                let txt = resp.text().await.unwrap_or_default();
+                let txt = read_bounded_text(resp, 4096).await.unwrap_or_default();
                 return Err(format!("Telegram returned {status}: {txt}"));
             }
             Ok(())
@@ -309,7 +316,7 @@ async fn send_once(
 
             if !resp.status().is_success() {
                 let status = resp.status();
-                let txt = resp.text().await.unwrap_or_default();
+                let txt = read_bounded_text(resp, 4096).await.unwrap_or_default();
                 return Err(format!("Discord returned {status}: {txt}"));
             }
             Ok(())
@@ -358,7 +365,7 @@ async fn send_once(
 
             if !resp.status().is_success() {
                 let status = resp.status();
-                let txt = resp.text().await.unwrap_or_default();
+                let txt = read_bounded_text(resp, 4096).await.unwrap_or_default();
                 return Err(format!("Webhook returned {status}: {txt}"));
             }
             Ok(())

@@ -784,6 +784,13 @@ pub async fn check_now(
     auth_user: AuthUser,
     Path(id): Path<String>,
 ) -> ApiResult<Json<CheckNowResponse>> {
+    if !state.check_now_limiter.check(&auth_user.id).await {
+        return Err(api_err(
+            StatusCode::TOO_MANY_REQUESTS,
+            "Too many manual checks; please slow down",
+        ));
+    }
+
     let row: MonitorRow =
         sqlx::query_as("SELECT * FROM monitors WHERE id = ? AND user_id = ?")
             .bind(&id)

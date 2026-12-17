@@ -5,7 +5,7 @@ use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
 use chrono::{DateTime, Utc};
-use reqwest::header::{HeaderMap, HeaderName, HeaderValue, LOCATION};
+use reqwest::header::{HeaderMap, HeaderName, HeaderValue, AUTHORIZATION, COOKIE, LOCATION};
 use reqwest::{redirect, Method};
 use rustls::pki_types::ServerName;
 use scraper::{Html, Selector};
@@ -15,6 +15,31 @@ use x509_parser::prelude::*;
 
 use crate::models::{format_utc_rfc3339, MonitorRow};
 use crate::security::{sha256_hex, validate_target_url, ValidatedTarget};
+
+pub const MAX_CHECK_BODY_BYTES: usize = 2 * 1024 * 1024;
+
+pub async fn read_bounded_text(
+    mut resp: reqwest::Response,
+    max_bytes: usize,
+) -> Result<String, String> {
+    let mut buf: Vec<u8> = Vec::new();
+    while let Some(chunk) = resp
+        .chunk()
+        .await
+        .map_err(|e| format!("Failed reading response body: {e}"))?
+    {
+        let remaining = max_bytes.saturating_sub(buf.len());
+        if remaining == 0 {
+            break;
+        }
+        let take = chunk.len().min(remaining);
+        buf.extend_from_slice(&chunk[..take]);
+        if buf.len() >= max_bytes {
+            break;
+        }
+    }
+    Ok(String::from_utf8_lossy(&buf).into_owned())
+}
 
 static RUSTLS_INIT: OnceLock<()> = OnceLock::new();
 
@@ -145,11 +170,21 @@ pub async fn run_monitor_check(monitor: &MonitorRow, allow_private: bool) -> Che
     let mut custom_headers = HeaderMap::new();
     if let Ok(map) = serde_json::from_str::<HashMap<String, String>>(&monitor.headers_json) {
         for (k, v) in map {
-            if k.trim().eq_ignore_ascii_case("host") {
+            let key_trimmed = k.trim();
+            if matches!(
+                key_trimmed.to_ascii_lowercase().as_str(),
+                "host"
+                    | "content-length"
+                    | "transfer-encoding"
+                    | "connection"
+                    | "proxy-authorization"
+                    | "te"
+                    | "upgrade"
+            ) {
                 continue;
             }
             if let (Ok(name), Ok(val)) = (
-                HeaderName::from_str(k.trim()),
+                HeaderName::from_str(key_trimmed),
                 HeaderValue::from_str(v.trim()),
             ) {
                 custom_headers.insert(name, val);
@@ -236,6 +271,11 @@ pub async fn run_monitor_check(monitor: &MonitorRow, allow_private: bool) -> Che
                     }
                 };
 
+                let prev_origin = (
+                    current_validated.url.scheme().to_string(),
+                    current_validated.host.to_ascii_lowercase(),
+                    current_validated.port,
+                );
                 current_validated = match validate_target_url(next_url.as_str(), allow_private).await
                 {
                     Ok(v) => v,
@@ -252,6 +292,15 @@ pub async fn run_monitor_check(monitor: &MonitorRow, allow_private: bool) -> Che
                         };
                     }
                 };
+                let next_origin = (
+                    current_validated.url.scheme().to_string(),
+                    current_validated.host.to_ascii_lowercase(),
+                    current_validated.port,
+                );
+                if next_origin != prev_origin {
+                    custom_headers.remove(AUTHORIZATION);
+                    custom_headers.remove(COOKIE);
+                }
 
                 if matches!(status_code, 301 | 302 | 303) {
                     method = Method::GET;
@@ -266,14 +315,14 @@ pub async fn run_monitor_check(monitor: &MonitorRow, allow_private: bool) -> Che
 
     let status_u16 = final_response.status().as_u16();
     let status_i64 = status_u16 as i64;
-    let body_text = match final_response.text().await {
+    let body_text = match read_bounded_text(final_response, MAX_CHECK_BODY_BYTES).await {
         Ok(t) => t,
         Err(e) => {
             return CheckOutcome {
                 is_up: false,
                 status_code: Some(status_i64),
                 latency_ms: started.elapsed().as_millis() as i64,
-                error_message: Some(format!("Failed reading response body: {e}")),
+                error_message: Some(e),
                 ssl_days_remaining: None,
                 ssl_expires_at: None,
                 content_hash: None,

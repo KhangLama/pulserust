@@ -167,9 +167,17 @@ pub async fn heartbeat_ping(
     State(state): State<AppState>,
     Path(token): Path<String>,
 ) -> ApiResult<Json<HeartbeatResponse>> {
+    let trimmed_token = token.trim();
+    if !state.heartbeat_limiter.check(trimmed_token).await {
+        return Err(api_err(
+            StatusCode::TOO_MANY_REQUESTS,
+            "Too many heartbeat pings",
+        ));
+    }
+
     let monitor: MonitorRow =
         sqlx::query_as("SELECT * FROM monitors WHERE heartbeat_token = ?")
-            .bind(token.trim())
+            .bind(trimmed_token)
             .fetch_optional(&state.pool)
             .await
             .map_err(|e| api_err(StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?

@@ -13,7 +13,8 @@ use crate::security::{
     build_clear_session_cookie_header, build_set_session_cookie_header,
     create_signed_session_cookie_value, extract_session_cookie_value, generate_api_key,
     generate_random_hex, hash_password, parse_and_verify_session_cookie, quotas_for_plan,
-    sha256_hex, verify_password, AuthUser, OptionalClientIp, SESSION_TTL_SECS,
+    sha256_hex, verify_dummy_password, verify_password, AuthUser, OptionalClientIp,
+    MAX_PASSWORD_LEN, SESSION_TTL_SECS,
 };
 use crate::AppState;
 
@@ -101,6 +102,12 @@ pub async fn register(
         return Err(api_err(
             StatusCode::BAD_REQUEST,
             "Password must be at least 8 characters",
+        ));
+    }
+    if payload.password.len() > MAX_PASSWORD_LEN {
+        return Err(api_err(
+            StatusCode::BAD_REQUEST,
+            "Password must be at most 128 characters",
         ));
     }
 
@@ -196,6 +203,18 @@ pub async fn login(
     }
 
     let email = payload.email.trim().to_ascii_lowercase();
+    if !state.email_auth_limiter.check(&email).await {
+        return Err(api_err(
+            StatusCode::TOO_MANY_REQUESTS,
+            "Too many login attempts for this account; please try again later",
+        ));
+    }
+    if payload.password.len() > MAX_PASSWORD_LEN {
+        return Err(api_err(
+            StatusCode::BAD_REQUEST,
+            "Password must be at most 128 characters",
+        ));
+    }
     let user: Option<UserRow> = sqlx::query_as(
         "SELECT id, email, password_hash, plan, api_key_hash, api_key_prefix, is_admin, is_disabled, created_at FROM users WHERE email = ?",
     )
@@ -205,6 +224,7 @@ pub async fn login(
     .map_err(|e| api_err(StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
 
     let Some(user) = user else {
+        verify_dummy_password(&payload.password);
         return Err(api_err(
             StatusCode::UNAUTHORIZED,
             "Invalid email or password",

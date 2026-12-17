@@ -1,5 +1,6 @@
 use std::collections::{HashMap, VecDeque};
 use std::net::{IpAddr, SocketAddr};
+use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
 use argon2::password_hash::rand_core::OsRng as ArgonOsRng;
@@ -25,6 +26,9 @@ type HmacSha256 = Hmac<Sha256>;
 
 pub const SESSION_COOKIE_NAME: &str = "pulserust_session";
 pub const SESSION_TTL_SECS: i64 = 30 * 24 * 60 * 60; // 2592000
+pub const MAX_PASSWORD_LEN: usize = 128;
+
+static DUMMY_ARGON2_HASH: OnceLock<String> = OnceLock::new();
 
 #[derive(Debug, Clone)]
 pub struct ValidatedTarget {
@@ -173,6 +177,79 @@ pub fn verify_password(password: &str, hash: &str) -> bool {
     Argon2::default()
         .verify_password(password.as_bytes(), &parsed)
         .is_ok()
+}
+
+/// Performs an Argon2id verification against a dummy hash so logins for unknown
+/// emails take comparable time to real accounts, mitigating user enumeration.
+pub fn verify_dummy_password(password: &str) {
+    let dummy_hash = DUMMY_ARGON2_HASH.get_or_init(|| {
+        hash_password("pulserust-dummy-timing-password")
+            .unwrap_or_else(|_| "$argon2id$v=19$m=19456,t=2,p=1$AAAAAAAAAAAAAAAAAAAAAA$AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA".to_string())
+    });
+    let _ = verify_password(password, dummy_hash);
+}
+
+pub fn validate_telegram_bot_token(token: &str) -> Result<(), String> {
+    let trimmed = token.trim();
+    let Some((bot_id, secret)) = trimmed.split_once(':') else {
+        return Err("Invalid Telegram bot_token format".to_string());
+    };
+    if secret.contains(':') {
+        return Err("Invalid Telegram bot_token format".to_string());
+    }
+    if !(5..=20).contains(&bot_id.len()) || !bot_id.bytes().all(|b| b.is_ascii_digit()) {
+        return Err("Invalid Telegram bot_token bot ID".to_string());
+    }
+    if !(20..=100).contains(&secret.len())
+        || !secret
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+    {
+        return Err("Invalid Telegram bot_token secret".to_string());
+    }
+    Ok(())
+}
+
+pub fn validate_telegram_chat_id(chat_id: &str) -> Result<(), String> {
+    let trimmed = chat_id.trim();
+    if let Some(username) = trimmed.strip_prefix('@') {
+        if !(3..=64).contains(&username.len())
+            || !username
+                .bytes()
+                .all(|b| b.is_ascii_alphanumeric() || b == b'_')
+        {
+            return Err("Invalid Telegram channel @username chat_id".to_string());
+        }
+        return Ok(());
+    }
+
+    let digits = trimmed.strip_prefix('-').unwrap_or(trimmed);
+    if !(1..=25).contains(&digits.len()) || !digits.bytes().all(|b| b.is_ascii_digit()) {
+        return Err("Invalid Telegram numeric chat_id".to_string());
+    }
+    Ok(())
+}
+
+pub async fn validate_discord_webhook_url(
+    raw_url: &str,
+    allow_private: bool,
+) -> Result<ValidatedTarget, String> {
+    let validated = validate_target_url(raw_url, allow_private)
+        .await
+        .map_err(|e| e.to_string())?;
+    if !allow_private {
+        let host = validated.host.to_ascii_lowercase();
+        let allowed_host = host == "discord.com"
+            || host == "discordapp.com"
+            || host.ends_with(".discord.com")
+            || host.ends_with(".discordapp.com");
+        if !allowed_host || !validated.url.path().starts_with("/api/webhooks/") {
+            return Err(
+                "Discord webhook_url must target discord.com/api/webhooks/...".to_string(),
+            );
+        }
+    }
+    Ok(validated)
 }
 
 pub fn generate_random_hex(num_bytes: usize) -> String {
@@ -471,15 +548,26 @@ pub fn extract_client_ip(
     headers: &HeaderMap,
     connect_info: Option<&ConnectInfo<SocketAddr>>,
 ) -> String {
-    if let Some(xff) = headers.get("x-forwarded-for").and_then(|v| v.to_str().ok()) {
-        if let Some(first) = xff.split(',').next().map(str::trim).filter(|s| !s.is_empty()) {
-            return first.to_string();
+    if let Some(cf_ip) = headers.get("cf-connecting-ip").and_then(|v| v.to_str().ok()) {
+        let trimmed = cf_ip.trim();
+        if !trimmed.is_empty() {
+            return trimmed.to_string();
         }
     }
     if let Some(xri) = headers.get("x-real-ip").and_then(|v| v.to_str().ok()) {
         let trimmed = xri.trim();
         if !trimmed.is_empty() {
             return trimmed.to_string();
+        }
+    }
+    if let Some(xff) = headers.get("x-forwarded-for").and_then(|v| v.to_str().ok()) {
+        if let Some(last) = xff
+            .split(',')
+            .rev()
+            .map(str::trim)
+            .find(|s| !s.is_empty())
+        {
+            return last.to_string();
         }
     }
     connect_info

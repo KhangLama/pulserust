@@ -925,3 +925,316 @@ async fn interval_secs_extreme_value_does_not_panic() {
         "unexpected status {status}: {body}"
     );
 }
+
+#[tokio::test]
+async fn security_hardening_headers_csrf_redaction_telegram_validation_and_body_cap() {
+    let (_, app) = setup_mem_app(true, true).await;
+
+    // 1. Security response headers on HTML and private API routes
+    let resp_root = app
+        .clone()
+        .oneshot(Request::builder().uri("/").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(resp_root.status(), StatusCode::OK);
+    let h = resp_root.headers();
+    assert_eq!(h.get("x-frame-options").unwrap(), "DENY");
+    assert_eq!(h.get("x-content-type-options").unwrap(), "nosniff");
+    assert_eq!(
+        h.get("referrer-policy").unwrap(),
+        "strict-origin-when-cross-origin"
+    );
+    assert!(h
+        .get("content-security-policy")
+        .unwrap()
+        .to_str()
+        .unwrap()
+        .contains("frame-ancestors 'none'"));
+
+    let (cookie, _) = register_user(&app, "sec@example.com", "password123").await;
+    let (_, me_headers, _) = send_json_with_headers(
+        &app,
+        "GET",
+        "/api/auth/me",
+        &[("Cookie", &cookie)],
+        None,
+    )
+    .await;
+    assert_eq!(me_headers.get("cache-control").unwrap(), "no-store");
+
+    // 2. CSRF checks on cookie-authenticated mutations (Bearer exempted)
+    let (st_evil_origin, _, _) = send_json_with_headers(
+        &app,
+        "POST",
+        "/api/monitors",
+        &[
+            ("Cookie", &cookie),
+            ("Origin", "https://evil.example"),
+        ],
+        Some(json!({ "name": "Evil", "monitor_type": "heartbeat", "interval_secs": 60 })),
+    )
+    .await;
+    assert_eq!(st_evil_origin, StatusCode::FORBIDDEN);
+
+    let (st_cross_site, _, _) = send_json_with_headers(
+        &app,
+        "POST",
+        "/api/monitors",
+        &[
+            ("Cookie", &cookie),
+            ("Sec-Fetch-Site", "cross-site"),
+        ],
+        Some(json!({ "name": "Evil2", "monitor_type": "heartbeat", "interval_secs": 60 })),
+    )
+    .await;
+    assert_eq!(st_cross_site, StatusCode::FORBIDDEN);
+
+    let (st_good_origin, _, _) = send_json_with_headers(
+        &app,
+        "POST",
+        "/api/monitors",
+        &[
+            ("Cookie", &cookie),
+            ("Origin", "http://localhost:8080"),
+        ],
+        Some(json!({ "name": "Good", "monitor_type": "heartbeat", "interval_secs": 60 })),
+    )
+    .await;
+    assert_eq!(st_good_origin, StatusCode::CREATED);
+
+    let (st_key, _, key_body) = send_json_with_headers(
+        &app,
+        "POST",
+        "/api/auth/api-key",
+        &[("Cookie", &cookie)],
+        None,
+    )
+    .await;
+    assert_eq!(st_key, StatusCode::OK);
+    let bearer = format!("Bearer {}", key_body["api_key"].as_str().unwrap());
+
+    let (st_bearer, _, _) = send_json_with_headers(
+        &app,
+        "POST",
+        "/api/monitors",
+        &[
+            ("Authorization", &bearer),
+            ("Origin", "https://evil.example"),
+        ],
+        Some(json!({ "name": "CLI OK", "monitor_type": "heartbeat", "interval_secs": 60 })),
+    )
+    .await;
+    assert_eq!(st_bearer, StatusCode::CREATED);
+
+    // 3. Telegram bot_token injection rejected & channel secret redaction
+    for bad_tok in ["123/../../evil", "123@evil.com/x", "badtoken"] {
+        let (st, _, _) = send_json_with_headers(
+            &app,
+            "POST",
+            "/api/channels",
+            &[("Cookie", &cookie)],
+            Some(json!({
+                "name": "Bad TG",
+                "channel_type": "telegram",
+                "config": { "bot_token": bad_tok, "chat_id": "123456" }
+            })),
+        )
+        .await;
+        assert_eq!(st, StatusCode::BAD_REQUEST, "token '{bad_tok}' should fail");
+    }
+
+    let valid_tg_token = "123456789:AAH1234567890_abcdefghijklmnopqrstuv";
+    let (st_tg, _, tg_body) = send_json_with_headers(
+        &app,
+        "POST",
+        "/api/channels",
+        &[("Cookie", &cookie)],
+        Some(json!({
+            "name": "Valid TG",
+            "channel_type": "telegram",
+            "config": { "bot_token": valid_tg_token, "chat_id": "-1001234567890" }
+        })),
+    )
+    .await;
+    assert_eq!(st_tg, StatusCode::CREATED, "valid TG failed: {tg_body}");
+    assert_ne!(tg_body["channel"]["config"]["bot_token"], valid_tg_token);
+    assert_eq!(tg_body["channel"]["config"]["has_bot_token"], true);
+    assert_eq!(tg_body["channel"]["config"]["chat_id"], "-1001234567890");
+
+    let (st_wh, _, wh_body) = send_json_with_headers(
+        &app,
+        "POST",
+        "/api/channels",
+        &[("Cookie", &cookie)],
+        Some(json!({
+            "name": "Signed Hook",
+            "channel_type": "webhook",
+            "config": { "url": "https://example.com/hook", "secret": "super_secret_value_123" }
+        })),
+    )
+    .await;
+    assert_eq!(st_wh, StatusCode::CREATED);
+    assert_ne!(
+        wh_body["channel"]["config"]["secret"],
+        "super_secret_value_123"
+    );
+    assert_eq!(wh_body["channel"]["config"]["has_secret"], true);
+
+    let (st_list, _, list_body) = send_json_with_headers(
+        &app,
+        "GET",
+        "/api/channels",
+        &[("Cookie", &cookie)],
+        None,
+    )
+    .await;
+    assert_eq!(st_list, StatusCode::OK);
+    let serialized = list_body.to_string();
+    assert!(!serialized.contains(valid_tg_token));
+    assert!(!serialized.contains("super_secret_value_123"));
+
+    // 4. Bounded response body read (3 MB payload capped at 2 MB)
+    let big_router = Router::new()
+        .route(
+            "/head-keyword",
+            get(|| async {
+                let mut s = String::from("START_OK ");
+                s.push_str(&"x".repeat(3 * 1024 * 1024));
+                s
+            }),
+        )
+        .route(
+            "/tail-keyword",
+            get(|| async {
+                let mut s = "x".repeat(2_500_000);
+                s.push_str(" TAIL_BEYOND_CAP");
+                s
+            }),
+        );
+    let big_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let big_addr = big_listener.local_addr().unwrap();
+    let big_handle = tokio::spawn(async move {
+        let _ = axum::serve(big_listener, big_router).await;
+    });
+
+    let base_monitor = |url: String, headers_json: &str| MonitorRow {
+        id: "m1".to_string(),
+        user_id: "u1".to_string(),
+        name: "Test".to_string(),
+        monitor_type: "http".to_string(),
+        url: Some(url),
+        method: "GET".to_string(),
+        headers_json: headers_json.to_string(),
+        expected_status: 200,
+        keyword: None,
+        keyword_invert: 0,
+        css_selector: None,
+        last_content_hash: None,
+        last_content_snippet: None,
+        heartbeat_token: None,
+        interval_secs: 60,
+        timeout_ms: 5000,
+        confirm_retries: 2,
+        check_ssl: 0,
+        ssl_warn_days: 14,
+        ssl_days_remaining: None,
+        ssl_expires_at: None,
+        status: "pending".to_string(),
+        consecutive_failures: 0,
+        last_checked_at: None,
+        last_latency_ms: None,
+        next_check_at: None,
+        created_at: "2026-01-01T00:00:00Z".to_string(),
+        updated_at: "2026-01-01T00:00:00Z".to_string(),
+    };
+
+    let mut mon_head = base_monitor(format!("http://{big_addr}/head-keyword"), "{}");
+    mon_head.keyword = Some("START_OK".to_string());
+    let out_head = run_monitor_check(&mon_head, true).await;
+    assert!(out_head.is_up, "expected START_OK before 2MB cap: {:?}", out_head.error_message);
+
+    let mut mon_tail = base_monitor(format!("http://{big_addr}/tail-keyword"), "{}");
+    mon_tail.keyword = Some("TAIL_BEYOND_CAP".to_string());
+    let out_tail = run_monitor_check(&mon_tail, true).await;
+    assert!(!out_tail.is_up, "keyword past 2MB cap must not be read");
+    big_handle.abort();
+
+    // 5. Cross-origin redirect strips Authorization and Cookie headers
+    let hop2_headers = Arc::new(tokio::sync::Mutex::new(Vec::<(Option<String>, Option<String>)>::new()));
+    let hop2_capture = hop2_headers.clone();
+    let hop2_router = Router::new().route(
+        "/target",
+        get(move |headers: HeaderMap| {
+            let cap = hop2_capture.clone();
+            async move {
+                let auth = headers
+                    .get(header::AUTHORIZATION)
+                    .and_then(|v| v.to_str().ok())
+                    .map(str::to_string);
+                let ck = headers
+                    .get(header::COOKIE)
+                    .and_then(|v| v.to_str().ok())
+                    .map(str::to_string);
+                cap.lock().await.push((auth, ck));
+                "landed"
+            }
+        }),
+    );
+    let hop2_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let hop2_addr = hop2_listener.local_addr().unwrap();
+    let hop2_handle = tokio::spawn(async move {
+        let _ = axum::serve(hop2_listener, hop2_router).await;
+    });
+
+    let hop1_url_target = format!("http://{hop2_addr}/target");
+    let hop1_router = Router::new().route(
+        "/jump",
+        get(move || {
+            let u = hop1_url_target.clone();
+            async move { Redirect::temporary(&u) }
+        }),
+    );
+    let hop1_listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let hop1_addr = hop1_listener.local_addr().unwrap();
+    let hop1_handle = tokio::spawn(async move {
+        let _ = axum::serve(hop1_listener, hop1_router).await;
+    });
+
+    let mon_redir = base_monitor(
+        format!("http://{hop1_addr}/jump"),
+        r#"{"Authorization":"Bearer secret","Cookie":"sid=abc","X-Custom":"keep"}"#,
+    );
+    let redir_out = run_monitor_check(&mon_redir, true).await;
+    assert!(redir_out.is_up, "redirect failed: {:?}", redir_out.error_message);
+    let captured = hop2_headers.lock().await;
+    assert_eq!(captured.len(), 1);
+    assert_eq!(captured[0].0, None, "Authorization must be stripped on cross-origin redirect");
+    assert_eq!(captured[0].1, None, "Cookie must be stripped on cross-origin redirect");
+    hop1_handle.abort();
+    hop2_handle.abort();
+
+    // 6. Oversized password rejected with 400
+    let too_long_pw = "a".repeat(129);
+    let (st_long, _, _) = send_json_with_headers(
+        &app,
+        "POST",
+        "/api/auth/register",
+        &[],
+        Some(json!({ "email": "longpw@example.com", "password": too_long_pw })),
+    )
+    .await;
+    assert_eq!(st_long, StatusCode::BAD_REQUEST);
+
+    // 7. CF-Connecting-IP precedence & rightmost X-Forwarded-For anti-spoofing
+    let mut hdrs = HeaderMap::new();
+    hdrs.insert("x-forwarded-for", "1.1.1.1, 203.0.113.9".parse().unwrap());
+    assert_eq!(
+        pulserust::security::extract_client_ip(&hdrs, None),
+        "203.0.113.9"
+    );
+    hdrs.insert("cf-connecting-ip", "198.51.100.77".parse().unwrap());
+    assert_eq!(
+        pulserust::security::extract_client_ip(&hdrs, None),
+        "198.51.100.77"
+    );
+}

@@ -389,10 +389,76 @@ pub struct ChannelDto {
     pub created_at: String,
 }
 
+fn mask_secret_tail(secret: &str) -> String {
+    let trimmed = secret.trim();
+    if trimmed.len() >= 8 {
+        let tail: String = trimmed.chars().rev().take(4).collect::<String>().chars().rev().collect();
+        format!("****{tail}")
+    } else {
+        "****".to_string()
+    }
+}
+
+fn mask_discord_webhook_url(raw: &str) -> String {
+    if let Some(idx) = raw.find("/api/webhooks/") {
+        let prefix_end = idx + "/api/webhooks/".len();
+        let rest = &raw[prefix_end..];
+        if let Some(slash) = rest.find('/') {
+            let webhook_id = &rest[..slash];
+            return format!("{}{webhook_id}/****", &raw[..prefix_end]);
+        }
+    }
+    mask_secret_tail(raw)
+}
+
 impl From<&NotificationChannelRow> for ChannelDto {
     fn from(r: &NotificationChannelRow) -> Self {
-        let config: Value =
+        let mut config: Value =
             serde_json::from_str(&r.config_json).unwrap_or_else(|_| serde_json::json!({}));
+        if let Some(obj) = config.as_object_mut() {
+            match r.channel_type.as_str() {
+                "telegram" => {
+                    if let Some(tok) = obj
+                        .get("bot_token")
+                        .and_then(|v| v.as_str())
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                        .map(|s| s.to_string())
+                    {
+                        obj.insert("bot_token".to_string(), Value::String(mask_secret_tail(&tok)));
+                        obj.insert("has_bot_token".to_string(), Value::Bool(true));
+                    }
+                }
+                "webhook" => {
+                    if obj
+                        .get("secret")
+                        .and_then(|v| v.as_str())
+                        .map(str::trim)
+                        .map(|s| !s.is_empty())
+                        .unwrap_or(false)
+                    {
+                        obj.insert("secret".to_string(), Value::String("********".to_string()));
+                        obj.insert("has_secret".to_string(), Value::Bool(true));
+                    }
+                }
+                "discord" => {
+                    if let Some(url) = obj
+                        .get("webhook_url")
+                        .and_then(|v| v.as_str())
+                        .map(str::trim)
+                        .filter(|s| !s.is_empty())
+                        .map(|s| s.to_string())
+                    {
+                        obj.insert(
+                            "webhook_url".to_string(),
+                            Value::String(mask_discord_webhook_url(&url)),
+                        );
+                        obj.insert("has_webhook_url".to_string(), Value::Bool(true));
+                    }
+                }
+                _ => {}
+            }
+        }
         Self {
             id: r.id.clone(),
             name: r.name.clone(),
