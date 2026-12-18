@@ -30,6 +30,8 @@ pub struct AuthPayload {
 pub struct AuthResponse {
     pub user: UserDto,
     pub quotas: QuotasDto,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub verification_email_sent: Option<bool>,
 }
 
 #[derive(Serialize)]
@@ -265,20 +267,26 @@ pub async fn register(
         },
     });
 
+    let mut verification_email_sent: Option<bool> = None;
     if flags.email_verified == 0 {
         match create_verification_token(&state, &user_id).await {
             Ok(verify_url) => {
-                if let Err(err) =
-                    mailer::send_verification_email(&state.config, &email, &verify_url).await
-                {
-                    tracing::warn!(
-                        "Failed to send verification email during registration for {}: {}",
-                        email,
-                        err
-                    );
+                match mailer::send_verification_email(&state.config, &email, &verify_url).await {
+                    Ok(()) => {
+                        verification_email_sent = Some(true);
+                    }
+                    Err(err) => {
+                        verification_email_sent = Some(false);
+                        tracing::warn!(
+                            "Failed to send verification email during registration for {}: {}",
+                            email,
+                            err
+                        );
+                    }
                 }
             }
             Err((_code, err)) => {
+                verification_email_sent = Some(false);
                 tracing::warn!(
                     "Failed to create verification token during registration for {}: {}",
                     email,
@@ -306,6 +314,7 @@ pub async fn register(
         Json(AuthResponse {
             user: user_dto,
             quotas,
+            verification_email_sent,
         }),
     )
         .into_response();
@@ -377,6 +386,7 @@ pub async fn login(
         Json(AuthResponse {
             user: user_dto,
             quotas,
+            verification_email_sent: None,
         }),
     )
         .into_response();
@@ -416,6 +426,7 @@ pub async fn me(State(state): State<AppState>, auth_user: AuthUser) -> Json<Auth
     Json(AuthResponse {
         user: auth_user.to_user_dto(),
         quotas,
+        verification_email_sent: None,
     })
 }
 

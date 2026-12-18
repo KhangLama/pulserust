@@ -2017,6 +2017,7 @@ async fn email_verification_gates_resources_and_unlocks_on_verify() {
         register_user(&app, "newuser@example.com", "password123").await;
     assert_eq!(user_reg["user"]["is_admin"], false);
     assert_eq!(user_reg["user"]["email_verified"], false);
+    assert_eq!(user_reg["verification_email_sent"], false);
     let user_id = user_reg["user"]["id"].as_str().unwrap().to_string();
 
     // Registration created a verification token row

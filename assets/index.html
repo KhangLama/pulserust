@@ -1676,7 +1676,10 @@
         <button type="button" id="btn-dismiss-verified-banner" class="btn btn-sm">Dismiss</button>
       </div>
       <div id="email-verify-banner" class="alert hidden" style="background: var(--amber-soft); border-color: rgba(245, 158, 11, 0.35); color: var(--amber-text); display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:16px;">
-        <span>Please verify your email address (<strong id="verify-banner-email"></strong>) to create monitors, notification channels, and status pages.</span>
+        <div style="display:flex; flex-direction:column; gap:4px;">
+          <span id="verify-banner-text"><span id="verify-banner-prefix">Verification email sent to </span><strong id="verify-banner-email"></strong><span id="verify-banner-suffix">. Check your inbox (and spam folder) to unlock monitors, notification channels, and status pages.</span></span>
+          <span id="verify-banner-status" class="hidden" style="font-size:12px; color: var(--green-text, var(--green)); font-weight:500;"></span>
+        </div>
         <button type="button" id="btn-resend-verification" class="btn btn-sm">Resend verification email</button>
       </div>
 
@@ -2165,6 +2168,10 @@
         user: null,
         quotas: null,
         justVerified: false,
+        verificationNotice: '',
+        verificationSendFailed: false,
+        resendCooldownTimer: null,
+        resendCooldownUntil: 0,
         authMode: 'login',
         activeTab: 'monitors',
         monitors: [],
@@ -2367,15 +2374,68 @@
         $('auth-error').classList.add('hidden');
       }
 
+      function clearResendCooldown() {
+        if (state.resendCooldownTimer) {
+          clearInterval(state.resendCooldownTimer);
+          state.resendCooldownTimer = null;
+        }
+        state.resendCooldownUntil = 0;
+        const btn = $('btn-resend-verification');
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = 'Resend verification email';
+        }
+      }
+
+      function startResendCooldown(seconds = 30) {
+        clearResendCooldown();
+        const btn = $('btn-resend-verification');
+        if (!btn) return;
+        state.resendCooldownUntil = Date.now() + seconds * 1000;
+        const tick = () => {
+          const remaining = Math.ceil((state.resendCooldownUntil - Date.now()) / 1000);
+          if (remaining <= 0) {
+            clearResendCooldown();
+            return;
+          }
+          btn.disabled = true;
+          btn.textContent = `Resend in ${remaining}s`;
+        };
+        tick();
+        state.resendCooldownTimer = setInterval(tick, 1000);
+      }
+
       function updateVerificationBanner() {
         const verifyBanner = $('email-verify-banner');
         const verifyEmailEl = $('verify-banner-email');
+        const verifyPrefixEl = $('verify-banner-prefix');
+        const verifySuffixEl = $('verify-banner-suffix');
+        const verifyStatusEl = $('verify-banner-status');
+        const needsVerify = Boolean(state.user && !state.user.email_verified);
         if (verifyBanner && verifyEmailEl) {
-          const needsVerify = Boolean(state.user && !state.user.email_verified);
           verifyBanner.classList.toggle('hidden', !needsVerify);
           if (needsVerify) {
             verifyEmailEl.textContent = state.user.email || '';
+            if (verifyPrefixEl && verifySuffixEl) {
+              if (state.verificationSendFailed) {
+                verifyPrefixEl.textContent = "Account created, but we couldn't deliver the verification email to ";
+                verifySuffixEl.textContent = '. Click Resend to try again.';
+              } else {
+                verifyPrefixEl.textContent = 'Verification email sent to ';
+                verifySuffixEl.textContent = '. Check your inbox (and spam folder) to unlock monitors, notification channels, and status pages.';
+              }
+            }
           }
+        }
+        if (verifyStatusEl) {
+          const hasNotice = needsVerify && Boolean(state.verificationNotice);
+          verifyStatusEl.textContent = hasNotice ? state.verificationNotice : '';
+          verifyStatusEl.classList.toggle('hidden', !hasNotice);
+        }
+        if (!needsVerify) {
+          state.verificationNotice = '';
+          state.verificationSendFailed = false;
+          clearResendCooldown();
         }
         const verifiedBanner = $('email-verified-banner');
         if (verifiedBanner) {
@@ -3400,9 +3460,29 @@
           const res = await api(endpoint, { method: 'POST', body: { email, password } });
           state.user = res.user;
           state.quotas = res.quotas;
+          if (state.authMode === 'register' && state.user && !state.user.email_verified) {
+            if (res.verification_email_sent === false) {
+              state.verificationSendFailed = true;
+              state.verificationNotice = '';
+            } else {
+              state.verificationSendFailed = false;
+              state.verificationNotice = '✓ Verification email sent just now. Check your inbox or spam folder.';
+            }
+          } else {
+            state.verificationSendFailed = false;
+            state.verificationNotice = '';
+          }
           await loadAllData({ silent: true });
           showAppView();
-          toast(state.authMode === 'register' ? 'Account created' : 'Signed in', 'success');
+          if (state.authMode === 'register' && state.user && !state.user.email_verified) {
+            if (res.verification_email_sent === false) {
+              toast('Account created, but verification email failed to send. Click Resend to retry.', 'error');
+            } else {
+              toast('Account created! Verification email sent. Please check your inbox.', 'success');
+            }
+          } else {
+            toast(state.authMode === 'register' ? 'Account created' : 'Signed in', 'success');
+          }
         } catch (err) {
           $('auth-error').textContent = err.message || 'Authentication failed';
           $('auth-error').classList.remove('hidden');
@@ -3453,6 +3533,9 @@
         state.user = null;
         state.quotas = null;
         state.justVerified = false;
+        state.verificationNotice = '';
+        state.verificationSendFailed = false;
+        clearResendCooldown();
         updateVerificationBanner();
         state.monitors = [];
         state.summary = { total: 0, up: 0, down: 0, paused: 0, pending: 0, avg_latency_ms: null, active_incidents: 0 };
@@ -3490,25 +3573,40 @@
 
       $('btn-dismiss-verified-banner').addEventListener('click', () => {
         state.justVerified = false;
+        state.verificationNotice = '';
+        state.verificationSendFailed = false;
+        clearResendCooldown();
         updateVerificationBanner();
       });
 
       $('btn-resend-verification').addEventListener('click', async () => {
         const btn = $('btn-resend-verification');
         btn.disabled = true;
+        btn.textContent = 'Sending...';
         try {
           const res = await api('/api/auth/resend-verification', { method: 'POST' });
           if (res && res.already_verified && state.user) {
             state.user.email_verified = true;
+            state.verificationNotice = '';
+            state.verificationSendFailed = false;
+            clearResendCooldown();
             updateVerificationBanner();
             toast('Email is already verified', 'success');
           } else {
+            state.verificationSendFailed = false;
+            const timeStr = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            state.verificationNotice = `✓ Verification email resent at ${timeStr}. Please check your inbox (and spam folder).`;
+            updateVerificationBanner();
             toast('Verification email sent! Check your inbox.', 'success');
+            startResendCooldown(30);
           }
         } catch (err) {
           toast(err.message || 'Failed to resend verification email', 'error');
         } finally {
-          btn.disabled = false;
+          if (Date.now() >= state.resendCooldownUntil) {
+            btn.disabled = false;
+            btn.textContent = 'Resend verification email';
+          }
         }
       });
 
