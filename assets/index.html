@@ -2014,6 +2014,7 @@
       </div>
       <div id="channel-modal-error" class="alert alert-error hidden"></div>
       <form id="channel-form">
+        <input id="channel-edit-id" type="hidden" />
         <div class="form-group">
           <label for="ch-name">Channel Name</label>
           <input id="ch-name" class="input" required placeholder="Ops Alerts" />
@@ -2897,6 +2898,7 @@
             '<div style="display:flex; align-items:center; justify-content:space-between; gap:8px; padding-top:8px; border-top:1px solid var(--border);">' +
               '<span class="pill ' + (enabled ? 'pill-up' : 'pill-paused') + '"><span class="pill-dot"></span>' + (enabled ? 'Enabled' : 'Disabled') + '</span>' +
               '<div style="display:flex; gap:6px;">' +
+                '<button type="button" class="btn btn-sm js-ch-edit" data-id="' + escapeHtml(ch.id) + '">Edit</button>' +
                 '<button type="button" class="btn btn-sm js-ch-test" data-id="' + escapeHtml(ch.id) + '">Send Test</button>' +
                 '<button type="button" class="btn btn-sm btn-danger js-ch-delete" data-id="' + escapeHtml(ch.id) + '">Delete</button>' +
               '</div>' +
@@ -3100,10 +3102,33 @@
         $('ch-fields-webhook').classList.toggle('hidden', t !== 'webhook');
       }
 
-      function openChannelModal() {
+      function openChannelModal(ch = null) {
         $('channel-modal-error').classList.add('hidden');
         $('channel-form').reset();
-        $('ch-enabled').checked = true;
+        const isEdit = Boolean(ch && ch.id);
+        $('channel-edit-id').value = isEdit ? ch.id : '';
+        $('channel-modal-title').textContent = isEdit ? ('Edit Channel: ' + ch.name) : 'Add Notification Channel';
+        $('channel-modal-save').textContent = isEdit ? 'Save Changes' : 'Create Channel';
+        $('ch-type').disabled = isEdit;
+        if (isEdit) {
+          const cfg = ch.config || {};
+          $('ch-name').value = ch.name || '';
+          $('ch-type').value = ch.channel_type || 'telegram';
+          $('ch-enabled').checked = Boolean(ch.enabled);
+          $('ch-tg-token').value = '';
+          $('ch-tg-token').placeholder = 'Leave blank to keep existing token';
+          $('ch-tg-chat').value = cfg.chat_id || '';
+          $('ch-discord-url').value = '';
+          $('ch-discord-url').placeholder = 'Leave blank to keep existing webhook URL';
+          $('ch-webhook-url').value = cfg.url || '';
+          $('ch-webhook-secret').value = '';
+          $('ch-webhook-secret').placeholder = 'Leave blank to keep existing secret';
+        } else {
+          $('ch-enabled').checked = true;
+          $('ch-tg-token').placeholder = '123456:ABC-DEF...';
+          $('ch-discord-url').placeholder = 'https://discord.com/api/webhooks/...';
+          $('ch-webhook-secret').placeholder = 'Signs X-PulseRust-Signature header';
+        }
         updateChannelTypeFields();
         $('channel-modal').classList.remove('hidden');
       }
@@ -3638,7 +3663,7 @@
       });
 
       // Channel Form Events
-      $('btn-new-channel').addEventListener('click', openChannelModal);
+      $('btn-new-channel').addEventListener('click', () => openChannelModal(null));
       $('ch-type').addEventListener('change', updateChannelTypeFields);
       $('channel-modal-close').addEventListener('click', closeChannelModal);
       $('channel-modal-cancel').addEventListener('click', closeChannelModal);
@@ -3649,34 +3674,51 @@
       $('channel-form').addEventListener('submit', async (e) => {
         e.preventDefault();
         $('channel-modal-error').classList.add('hidden');
+        const editId = $('channel-edit-id').value.trim();
+        const isEdit = Boolean(editId);
         const t = $('ch-type').value;
         let config = {};
         if (t === 'telegram') {
-          config = { bot_token: $('ch-tg-token').value.trim(), chat_id: $('ch-tg-chat').value.trim() };
+          const tok = $('ch-tg-token').value.trim();
+          const chat = $('ch-tg-chat').value.trim();
+          if (tok || !isEdit) config.bot_token = tok;
+          config.chat_id = chat;
         } else if (t === 'discord') {
-          config = { webhook_url: $('ch-discord-url').value.trim() };
+          const url = $('ch-discord-url').value.trim();
+          if (url || !isEdit) config.webhook_url = url;
         } else {
-          config = { url: $('ch-webhook-url').value.trim() };
+          config.url = $('ch-webhook-url').value.trim();
           const sec = $('ch-webhook-secret').value.trim();
           if (sec) config.secret = sec;
         }
         const btn = $('channel-modal-save');
         btn.disabled = true;
         try {
-          await api('/api/channels', {
-            method: 'POST',
-            body: {
-              name: $('ch-name').value.trim(),
-              channel_type: t,
-              config,
-              enabled: $('ch-enabled').checked,
-            },
-          });
+          if (isEdit) {
+            await api('/api/channels/' + encodeURIComponent(editId), {
+              method: 'PATCH',
+              body: {
+                name: $('ch-name').value.trim(),
+                config,
+                enabled: $('ch-enabled').checked,
+              },
+            });
+          } else {
+            await api('/api/channels', {
+              method: 'POST',
+              body: {
+                name: $('ch-name').value.trim(),
+                channel_type: t,
+                config,
+                enabled: $('ch-enabled').checked,
+              },
+            });
+          }
           closeChannelModal();
           await loadAllData({ silent: true });
-          toast('Notification channel created', 'success');
+          toast(isEdit ? 'Notification channel updated' : 'Notification channel created', 'success');
         } catch (err) {
-          $('channel-modal-error').textContent = err.message || 'Failed to create channel';
+          $('channel-modal-error').textContent = err.message || (isEdit ? 'Failed to update channel' : 'Failed to create channel');
           $('channel-modal-error').classList.remove('hidden');
         } finally {
           btn.disabled = false;
@@ -3853,6 +3895,9 @@
             toast(err.message, 'error');
             target.disabled = false;
           }
+        } else if (target.classList.contains('js-ch-edit')) {
+          const ch = state.channels.find((c) => c.id === target.dataset.id);
+          if (ch) openChannelModal(ch);
         } else if (target.classList.contains('js-ch-test')) {
           target.disabled = true;
           const prevText = target.textContent;

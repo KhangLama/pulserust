@@ -22,6 +22,13 @@ pub struct CreateChannelPayload {
     pub enabled: Option<bool>,
 }
 
+#[derive(Deserialize)]
+pub struct UpdateChannelPayload {
+    pub name: Option<String>,
+    pub config: Option<Value>,
+    pub enabled: Option<bool>,
+}
+
 #[derive(Serialize)]
 pub struct ListChannelsResponse {
     pub channels: Vec<ChannelDto>,
@@ -54,23 +61,14 @@ pub async fn list_channels(
     Ok(Json(ListChannelsResponse { channels }))
 }
 
-pub async fn create_channel(
-    State(state): State<AppState>,
-    auth_user: AuthUser,
-    Json(payload): Json<CreateChannelPayload>,
-) -> ApiResult<(StatusCode, Json<SingleChannelResponse>)> {
-    require_verified_email(&state, &auth_user)?;
-
-    let name = payload.name.trim().to_string();
-    if name.is_empty() {
-        return Err(api_err(StatusCode::BAD_REQUEST, "Channel name is required"));
-    }
-
-    let channel_type = payload.channel_type.trim().to_string();
-    match channel_type.as_str() {
+async fn validate_channel_config(
+    channel_type: &str,
+    config: &Value,
+    allow_private_targets: bool,
+) -> Result<(), (StatusCode, Json<crate::models::ApiError>)> {
+    match channel_type {
         "telegram" => {
-            let bot_token = payload
-                .config
+            let bot_token = config
                 .get("bot_token")
                 .and_then(|v| v.as_str())
                 .map(str::trim)
@@ -81,8 +79,7 @@ pub async fn create_channel(
                         "Telegram channel requires bot_token and chat_id",
                     )
                 })?;
-            let chat_id = payload
-                .config
+            let chat_id = config
                 .get("chat_id")
                 .and_then(|v| v.as_str())
                 .map(str::trim)
@@ -99,8 +96,7 @@ pub async fn create_channel(
                 .map_err(|e| api_err(StatusCode::BAD_REQUEST, e))?;
         }
         "discord" => {
-            let webhook_url = payload
-                .config
+            let webhook_url = config
                 .get("webhook_url")
                 .and_then(|v| v.as_str())
                 .map(str::trim)
@@ -109,20 +105,19 @@ pub async fn create_channel(
                     api_err(StatusCode::BAD_REQUEST, "Discord channel requires webhook_url")
                 })?;
 
-            validate_discord_webhook_url(webhook_url, state.config.allow_private_targets)
+            validate_discord_webhook_url(webhook_url, allow_private_targets)
                 .await
                 .map_err(|e| api_err(StatusCode::BAD_REQUEST, e))?;
         }
         "webhook" => {
-            let url = payload
-                .config
+            let url = config
                 .get("url")
                 .and_then(|v| v.as_str())
                 .map(str::trim)
                 .filter(|s| !s.is_empty())
                 .ok_or_else(|| api_err(StatusCode::BAD_REQUEST, "Webhook channel requires url"))?;
 
-            validate_target_url(url, state.config.allow_private_targets)
+            validate_target_url(url, allow_private_targets)
                 .await
                 .map_err(|e| api_err(StatusCode::BAD_REQUEST, e.to_string()))?;
         }
@@ -133,6 +128,24 @@ pub async fn create_channel(
             ));
         }
     }
+    Ok(())
+}
+
+pub async fn create_channel(
+    State(state): State<AppState>,
+    auth_user: AuthUser,
+    Json(payload): Json<CreateChannelPayload>,
+) -> ApiResult<(StatusCode, Json<SingleChannelResponse>)> {
+    require_verified_email(&state, &auth_user)?;
+
+    let name = payload.name.trim().to_string();
+    if name.is_empty() {
+        return Err(api_err(StatusCode::BAD_REQUEST, "Channel name is required"));
+    }
+
+    let channel_type = payload.channel_type.trim().to_string();
+    validate_channel_config(&channel_type, &payload.config, state.config.allow_private_targets)
+        .await?;
 
     let id = Uuid::new_v4().to_string();
     let config_json = serde_json::to_string(&payload.config)
@@ -172,6 +185,96 @@ pub async fn create_channel(
             channel: ChannelDto::from(&row),
         }),
     ))
+}
+
+pub async fn update_channel(
+    State(state): State<AppState>,
+    auth_user: AuthUser,
+    Path(id): Path<String>,
+    Json(payload): Json<UpdateChannelPayload>,
+) -> ApiResult<Json<SingleChannelResponse>> {
+    let existing: NotificationChannelRow =
+        sqlx::query_as("SELECT * FROM notification_channels WHERE id = ? AND user_id = ?")
+            .bind(&id)
+            .bind(&auth_user.id)
+            .fetch_optional(&state.pool)
+            .await
+            .map_err(|e| api_err(StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?
+            .ok_or_else(|| api_err(StatusCode::NOT_FOUND, "Channel not found"))?;
+
+    let name = match payload.name {
+        Some(n) => {
+            let trimmed = n.trim().to_string();
+            if trimmed.is_empty() {
+                return Err(api_err(StatusCode::BAD_REQUEST, "Channel name cannot be empty"));
+            }
+            trimmed
+        }
+        None => existing.name.clone(),
+    };
+
+    let mut merged_map = match serde_json::from_str::<Value>(&existing.config_json) {
+        Ok(Value::Object(map)) => map,
+        _ => serde_json::Map::new(),
+    };
+
+    if let Some(incoming) = payload.config {
+        let incoming_map = incoming.as_object().ok_or_else(|| {
+            api_err(StatusCode::BAD_REQUEST, "Channel config must be a JSON object")
+        })?;
+        for (k, v) in incoming_map {
+            let is_secret = matches!(k.as_str(), "bot_token" | "webhook_url" | "secret");
+            if is_secret {
+                if let Some(s) = v.as_str() {
+                    let trimmed = s.trim();
+                    if !trimmed.is_empty() {
+                        merged_map.insert(k.clone(), Value::String(trimmed.to_string()));
+                    }
+                }
+            } else {
+                merged_map.insert(k.clone(), v.clone());
+            }
+        }
+    }
+
+    let merged_config = Value::Object(merged_map);
+    validate_channel_config(
+        &existing.channel_type,
+        &merged_config,
+        state.config.allow_private_targets,
+    )
+    .await?;
+
+    let config_json = serde_json::to_string(&merged_config)
+        .map_err(|e| api_err(StatusCode::BAD_REQUEST, format!("Invalid config JSON: {e}")))?;
+    let enabled = match payload.enabled {
+        Some(flag) => if flag { 1i64 } else { 0i64 },
+        None => existing.enabled,
+    };
+
+    sqlx::query(
+        "UPDATE notification_channels SET name = ?, config_json = ?, enabled = ? WHERE id = ? AND user_id = ?",
+    )
+    .bind(&name)
+    .bind(&config_json)
+    .bind(enabled)
+    .bind(&id)
+    .bind(&auth_user.id)
+    .execute(&state.pool)
+    .await
+    .map_err(|e| api_err(StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
+
+    let updated: NotificationChannelRow =
+        sqlx::query_as("SELECT * FROM notification_channels WHERE id = ? AND user_id = ?")
+            .bind(&id)
+            .bind(&auth_user.id)
+            .fetch_one(&state.pool)
+            .await
+            .map_err(|e| api_err(StatusCode::INTERNAL_SERVER_ERROR, format!("DB error: {e}")))?;
+
+    Ok(Json(SingleChannelResponse {
+        channel: ChannelDto::from(&updated),
+    }))
 }
 
 pub async fn delete_channel(

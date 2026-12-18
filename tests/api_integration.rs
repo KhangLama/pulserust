@@ -2162,3 +2162,67 @@ async fn email_verification_gates_resources_and_unlocks_on_verify() {
         "expected verified user to create monitor: {created_mon}"
     );
 }
+
+#[tokio::test]
+async fn update_channel_preserves_secret_and_updates_fields() {
+    let cfg = make_test_config(false, true, "Pulse");
+    let state = init_app_state(cfg).await.expect("init channel-edit state");
+    let app = build_router(state.clone());
+
+    let (cookie, reg) = register_user(&app, "chan-edit@example.com", "password1234").await;
+    assert_eq!(reg["user"]["email"], "chan-edit@example.com");
+
+    let (status, _, created) = send_json(
+        &app,
+        "POST",
+        "/api/channels",
+        Some(("Cookie", &cookie)),
+        Some(json!({
+            "name": "Ops TG",
+            "channel_type": "telegram",
+            "config": {
+                "bot_token": "123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11",
+                "chat_id": "100200300"
+            },
+            "enabled": true
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED, "create channel failed: {created}");
+    let ch_id = created["channel"]["id"].as_str().unwrap().to_string();
+
+    // Update name, chat_id, enabled while omitting bot_token (or passing empty string)
+    let (status, _, updated) = send_json(
+        &app,
+        "PATCH",
+        &format!("/api/channels/{ch_id}"),
+        Some(("Cookie", &cookie)),
+        Some(json!({
+            "name": "Ops TG Renamed",
+            "config": {
+                "bot_token": "",
+                "chat_id": "-100999888777"
+            },
+            "enabled": false
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "patch channel failed: {updated}");
+    assert_eq!(updated["channel"]["name"], "Ops TG Renamed");
+    assert_eq!(updated["channel"]["enabled"], false);
+    assert_eq!(updated["channel"]["config"]["chat_id"], "-100999888777");
+    assert_eq!(updated["channel"]["config"]["has_bot_token"], true);
+
+    // Confirm raw bot_token in DB is still preserved intact
+    let stored_json: String =
+        sqlx::query_scalar("SELECT config_json FROM notification_channels WHERE id = ?")
+            .bind(&ch_id)
+            .fetch_one(&state.pool)
+            .await
+            .unwrap();
+    let stored: serde_json::Value = serde_json::from_str(&stored_json).unwrap();
+    assert_eq!(
+        stored["bot_token"],
+        "123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11"
+    );
+}

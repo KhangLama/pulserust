@@ -17,7 +17,7 @@ use axum::http::header::{AUTHORIZATION, CACHE_CONTROL, HOST, ORIGIN};
 use axum::http::{HeaderName, HeaderValue, Method, StatusCode};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
-use axum::routing::{delete, get, patch, post};
+use axum::routing::{get, patch, post};
 use axum::{Json, Router};
 use sqlx::SqlitePool;
 use tokio::sync::{Mutex, Semaphore};
@@ -180,7 +180,7 @@ async fn security_middleware(
     headers.insert(
         HeaderName::from_static("content-security-policy"),
         HeaderValue::from_static(
-            "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
+            "default-src 'self'; script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://cloudflareinsights.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self'",
         ),
     );
     if state.config.is_https() {
@@ -251,7 +251,10 @@ pub fn build_router(state: AppState) -> Router {
             "/api/channels",
             get(routes::channels::list_channels).post(routes::channels::create_channel),
         )
-        .route("/api/channels/{id}", delete(routes::channels::delete_channel))
+        .route(
+            "/api/channels/{id}",
+            patch(routes::channels::update_channel).delete(routes::channels::delete_channel),
+        )
         .route(
             "/api/channels/{id}/test",
             post(routes::channels::test_channel),
