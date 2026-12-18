@@ -646,6 +646,80 @@ pub async fn google_auth_start(
     resp
 }
 
+#[derive(FromRow)]
+struct GoogleExistingUserRow {
+    id: String,
+    is_disabled: i64,
+    email_verified: i64,
+}
+
+pub async fn upsert_google_oauth_user(state: &AppState, email: &str) -> Result<String, &'static str> {
+    let existing = match sqlx::query_as::<_, GoogleExistingUserRow>(
+        "SELECT id, is_disabled, email_verified FROM users WHERE email = ?",
+    )
+    .bind(email)
+    .fetch_optional(&state.pool)
+    .await
+    {
+        Ok(row) => row,
+        Err(e) => {
+            tracing::error!("DB error during Google login: {e}");
+            return Err("google_failed");
+        }
+    };
+
+    if let Some(user) = existing {
+        if user.is_disabled != 0 {
+            return Err("account_disabled");
+        }
+        if user.email_verified == 0 {
+            let _ = sqlx::query("UPDATE users SET email_verified = 1 WHERE id = ?")
+                .bind(&user.id)
+                .execute(&state.pool)
+                .await;
+            let _ = sqlx::query("DELETE FROM email_verification_tokens WHERE user_id = ?")
+                .bind(&user.id)
+                .execute(&state.pool)
+                .await;
+        }
+        return Ok(user.id);
+    }
+
+    if !state.config.allow_registration {
+        return Err("registration_disabled");
+    }
+
+    let new_id = Uuid::new_v4().to_string();
+    let created_at = now_utc_rfc3339();
+    let env_admin: i64 = if state.config.admin_emails.contains(&email.to_string()) {
+        1
+    } else {
+        0
+    };
+    let random_pw = generate_random_hex(32);
+    let Ok(password_hash) = hash_password(&random_pw) else {
+        return Err("google_failed");
+    };
+
+    if let Err(e) = sqlx::query(
+        "INSERT INTO users (id, email, password_hash, plan, is_admin, is_disabled, email_verified, created_at) \
+         VALUES (?, ?, ?, 'free', CASE WHEN NOT EXISTS (SELECT 1 FROM users) THEN 1 ELSE ? END, 0, 1, ?)",
+    )
+    .bind(&new_id)
+    .bind(email)
+    .bind(&password_hash)
+    .bind(env_admin)
+    .bind(&created_at)
+    .execute(&state.pool)
+    .await
+    {
+        tracing::error!("Failed to create user via Google OAuth: {e}");
+        return Err("google_failed");
+    }
+
+    Ok(new_id)
+}
+
 pub async fn google_auth_callback(
     State(state): State<AppState>,
     OptionalClientIp(client_ip): OptionalClientIp,
@@ -755,68 +829,9 @@ pub async fn google_auth_callback(
         return google_auth_error_redirect("google_failed", is_https);
     }
 
-    let existing = match sqlx::query_as::<_, UserRow>(
-        "SELECT id, email, password_hash, plan, api_key_prefix, is_admin, is_disabled, email_verified, created_at \
-         FROM users WHERE email = ?",
-    )
-    .bind(&email)
-    .fetch_optional(&state.pool)
-    .await
-    {
-        Ok(row) => row,
-        Err(e) => {
-            tracing::error!("DB error during Google login: {e}");
-            return google_auth_error_redirect("google_failed", is_https);
-        }
-    };
-
-    let user_id = if let Some(user) = existing {
-        if user.is_disabled != 0 {
-            return google_auth_error_redirect("account_disabled", is_https);
-        }
-        if user.email_verified == 0 {
-            let _ = sqlx::query("UPDATE users SET email_verified = 1 WHERE id = ?")
-                .bind(&user.id)
-                .execute(&state.pool)
-                .await;
-            let _ = sqlx::query("DELETE FROM email_verification_tokens WHERE user_id = ?")
-                .bind(&user.id)
-                .execute(&state.pool)
-                .await;
-        }
-        user.id
-    } else {
-        if !state.config.allow_registration {
-            return google_auth_error_redirect("registration_disabled", is_https);
-        }
-        let new_id = Uuid::new_v4().to_string();
-        let created_at = now_utc_rfc3339();
-        let env_admin: i64 = if state.config.admin_emails.contains(&email) {
-            1
-        } else {
-            0
-        };
-        let random_pw = generate_random_hex(32);
-        let Ok(password_hash) = hash_password(&random_pw) else {
-            return google_auth_error_redirect("google_failed", is_https);
-        };
-
-        if let Err(e) = sqlx::query(
-            "INSERT INTO users (id, email, password_hash, plan, is_admin, is_disabled, email_verified, created_at) \
-             VALUES (?, ?, ?, 'free', CASE WHEN NOT EXISTS (SELECT 1 FROM users) THEN 1 ELSE ? END, 0, 1, ?)",
-        )
-        .bind(&new_id)
-        .bind(&email)
-        .bind(&password_hash)
-        .bind(env_admin)
-        .bind(&created_at)
-        .execute(&state.pool)
-        .await
-        {
-            tracing::error!("Failed to create user via Google OAuth: {e}");
-            return google_auth_error_redirect("google_failed", is_https);
-        }
-        new_id
+    let user_id = match upsert_google_oauth_user(&state, &email).await {
+        Ok(id) => id,
+        Err(reason) => return google_auth_error_redirect(reason, is_https),
     };
 
     let Ok(session_cookie) = create_session_cookie(&state, &user_id).await else {

@@ -2280,3 +2280,72 @@ async fn google_oauth_config_and_start_redirect_and_invalid_state_rejected() {
         "/app?auth_error=google_failed"
     );
 }
+
+#[tokio::test]
+async fn google_oauth_upsert_handles_new_existing_unverified_and_disabled_users() {
+    let mut cfg = make_test_config(false, true, "PulseRust");
+    cfg.require_email_verification = true;
+    let state = init_app_state(cfg).await.expect("init app");
+    let app = build_router(state.clone());
+
+    // 1. Seed first user as admin
+    let (_admin_cookie, _admin_reg) =
+        register_user(&app, "admin@example.com", "password123").await;
+
+    // 2. Register an unverified regular user (has verification token)
+    let (_user_cookie, user_reg) =
+        register_user(&app, "existing@example.com", "password123").await;
+    let existing_id = user_reg["user"]["id"].as_str().unwrap().to_string();
+    assert_eq!(user_reg["user"]["email_verified"], false);
+
+    // 3. Existing unverified user signs in via Google -> succeeds, verified = 1, tokens cleared
+    let logged_in_id =
+        pulserust::routes::auth::upsert_google_oauth_user(&state, "existing@example.com")
+            .await
+            .expect("existing unverified user should succeed");
+    assert_eq!(logged_in_id, existing_id);
+
+    let verified_flag: i64 = sqlx::query_scalar("SELECT email_verified FROM users WHERE id = ?")
+        .bind(&existing_id)
+        .fetch_one(&state.pool)
+        .await
+        .unwrap();
+    assert_eq!(verified_flag, 1);
+
+    let token_count: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM email_verification_tokens WHERE user_id = ?")
+            .bind(&existing_id)
+            .fetch_one(&state.pool)
+            .await
+            .unwrap();
+    assert_eq!(token_count, 0);
+
+    // 4. Repeat Google sign-in on existing verified user returns same id
+    let repeat_id =
+        pulserust::routes::auth::upsert_google_oauth_user(&state, "existing@example.com")
+            .await
+            .expect("existing verified user should succeed");
+    assert_eq!(repeat_id, existing_id);
+
+    // 5. Brand-new Google user is created with email_verified = 1
+    let new_id = pulserust::routes::auth::upsert_google_oauth_user(&state, "brandnew@example.com")
+        .await
+        .expect("new Google user should succeed");
+    let new_verified: i64 = sqlx::query_scalar("SELECT email_verified FROM users WHERE id = ?")
+        .bind(&new_id)
+        .fetch_one(&state.pool)
+        .await
+        .unwrap();
+    assert_eq!(new_verified, 1);
+
+    // 6. Disabled user is rejected with account_disabled
+    sqlx::query("UPDATE users SET is_disabled = 1 WHERE id = ?")
+        .bind(&new_id)
+        .execute(&state.pool)
+        .await
+        .unwrap();
+    let err = pulserust::routes::auth::upsert_google_oauth_user(&state, "brandnew@example.com")
+        .await
+        .unwrap_err();
+    assert_eq!(err, "account_disabled");
+}
