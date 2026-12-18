@@ -370,6 +370,7 @@ pub struct AuthUser {
     pub api_key_prefix: Option<String>,
     pub is_admin: bool,
     pub is_disabled: bool,
+    pub email_verified: bool,
     pub created_at: String,
 }
 
@@ -382,6 +383,7 @@ impl From<UserRow> for AuthUser {
             api_key_prefix: u.api_key_prefix,
             is_admin: u.is_admin != 0,
             is_disabled: u.is_disabled != 0,
+            email_verified: u.email_verified != 0,
             created_at: u.created_at,
         }
     }
@@ -396,6 +398,7 @@ impl AuthUser {
             api_key_prefix: self.api_key_prefix.clone(),
             is_admin: self.is_admin,
             is_disabled: self.is_disabled,
+            email_verified: self.email_verified,
             created_at: self.created_at.clone(),
         }
     }
@@ -432,7 +435,7 @@ impl FromRequestParts<AppState> for AuthUser {
                 if token.starts_with("pr_") {
                     let key_hash = sha256_hex(token.as_bytes());
                     let user: Option<UserRow> = sqlx::query_as(
-                        "SELECT id, email, password_hash, plan, api_key_hash, api_key_prefix, is_admin, is_disabled, created_at FROM users WHERE api_key_hash = ?",
+                        "SELECT id, email, password_hash, plan, api_key_hash, api_key_prefix, is_admin, is_disabled, email_verified, created_at FROM users WHERE api_key_hash = ?",
                     )
                     .bind(&key_hash)
                     .fetch_optional(&state.pool)
@@ -458,7 +461,7 @@ impl FromRequestParts<AppState> for AuthUser {
         let now = now_utc_rfc3339();
 
         let user: Option<UserRow> = sqlx::query_as(
-            "SELECT u.id, u.email, u.password_hash, u.plan, u.api_key_hash, u.api_key_prefix, u.is_admin, u.is_disabled, u.created_at \
+            "SELECT u.id, u.email, u.password_hash, u.plan, u.api_key_hash, u.api_key_prefix, u.is_admin, u.is_disabled, u.email_verified, u.created_at \
              FROM sessions s \
              INNER JOIN users u ON u.id = s.user_id \
              WHERE s.token_hash = ? AND s.expires_at > ?",

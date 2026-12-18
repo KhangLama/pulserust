@@ -40,6 +40,9 @@ fn make_test_config(
         contact_url: "mailto:lamminhkhang123a@gmail.com?subject=PulseRust%20Pro%20Upgrade"
             .to_string(),
         repo_url: "https://github.com/KhangLama/pulserust".to_string(),
+        resend_api_key: None,
+        mail_from: "Pulse <noreply@khanglam.id.vn>".to_string(),
+        require_email_verification: false,
     }
     .with_allow_private_targets_for_test(allow_private_targets)
 }

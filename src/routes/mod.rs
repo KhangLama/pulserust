@@ -14,11 +14,23 @@ use chrono::{Duration as ChronoDuration, Utc};
 use sqlx::{FromRow, SqlitePool};
 
 use crate::models::{ApiError, DailyBarDto};
+use crate::security::AuthUser;
+use crate::AppState;
 
 pub type ApiResult<T> = Result<T, (StatusCode, Json<ApiError>)>;
 
 pub fn api_err(status: StatusCode, msg: impl Into<String>) -> (StatusCode, Json<ApiError>) {
     (status, Json(ApiError::new(msg)))
+}
+
+pub fn require_verified_email(state: &AppState, auth_user: &AuthUser) -> ApiResult<()> {
+    if state.config.require_email_verification && !auth_user.is_admin && !auth_user.email_verified {
+        return Err(api_err(
+            StatusCode::FORBIDDEN,
+            "Please verify your email address before creating resources.",
+        ));
+    }
+    Ok(())
 }
 
 #[derive(FromRow)]

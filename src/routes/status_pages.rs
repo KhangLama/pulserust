@@ -8,7 +8,7 @@ use sqlx::SqlitePool;
 use uuid::Uuid;
 
 use crate::models::{now_utc_rfc3339, StatusPageDto, StatusPageRow};
-use crate::routes::{api_err, ApiResult};
+use crate::routes::{api_err, require_verified_email, ApiResult};
 use crate::security::AuthUser;
 use crate::AppState;
 
@@ -133,6 +133,8 @@ pub async fn create_status_page(
     auth_user: AuthUser,
     Json(payload): Json<CreateStatusPagePayload>,
 ) -> ApiResult<(StatusCode, Json<SingleStatusPageResponse>)> {
+    require_verified_email(&state, &auth_user)?;
+
     let slug = payload.slug.trim().to_string();
     if !is_valid_slug(&slug) {
         return Err(api_err(

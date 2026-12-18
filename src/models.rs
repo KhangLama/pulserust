@@ -39,6 +39,7 @@ pub struct UserRow {
     pub api_key_prefix: Option<String>,
     pub is_admin: i64,
     pub is_disabled: i64,
+    pub email_verified: i64,
     pub created_at: String,
 }
 
@@ -50,6 +51,7 @@ pub struct UserDto {
     pub api_key_prefix: Option<String>,
     pub is_admin: bool,
     pub is_disabled: bool,
+    pub email_verified: bool,
     pub created_at: String,
 }
 
@@ -62,6 +64,7 @@ impl From<&UserRow> for UserDto {
             api_key_prefix: u.api_key_prefix.clone(),
             is_admin: u.is_admin != 0,
             is_disabled: u.is_disabled != 0,
+            email_verified: u.email_verified != 0,
             created_at: u.created_at.clone(),
         }
     }

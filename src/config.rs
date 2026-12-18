@@ -17,6 +17,9 @@ pub struct Config {
     pub self_hosted_unlimited: bool,
     pub contact_url: String,
     pub repo_url: String,
+    pub resend_api_key: Option<String>,
+    pub mail_from: String,
+    pub require_email_verification: bool,
 }
 
 impl Config {
@@ -100,6 +103,22 @@ impl Config {
             .filter(|v| !v.is_empty())
             .unwrap_or_else(|| "https://github.com/KhangLama/pulserust".to_string());
 
+        let resend_api_key = env::var("RESEND_API_KEY")
+            .ok()
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty());
+
+        let mail_from = env::var("MAIL_FROM")
+            .ok()
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty())
+            .unwrap_or_else(|| "Pulse <noreply@khanglam.id.vn>".to_string());
+
+        let require_email_verification = env::var("REQUIRE_EMAIL_VERIFICATION")
+            .ok()
+            .map(|v| parse_bool_env(&v, resend_api_key.is_some()))
+            .unwrap_or_else(|| resend_api_key.is_some());
+
         Self {
             port,
             database_url,
@@ -115,6 +134,9 @@ impl Config {
             self_hosted_unlimited,
             contact_url,
             repo_url,
+            resend_api_key,
+            mail_from,
+            require_email_verification,
         }
     }
 

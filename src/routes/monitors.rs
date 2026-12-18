@@ -14,7 +14,7 @@ use crate::models::{
     HourlyRollupDto, HourlyRollupRow, IncidentDto, IncidentRow, LatencyStatsDto, MonitorDto,
     MonitorRow, MonitorSummaryDto, RecentCheckDto, MAX_INTERVAL_SECS,
 };
-use crate::routes::{api_err, compute_daily_bars_and_uptime, ApiResult};
+use crate::routes::{api_err, compute_daily_bars_and_uptime, require_verified_email, ApiResult};
 use crate::scheduler::execute_and_persist_check;
 use crate::security::{generate_random_hex, quotas_for_plan, validate_target_url, AuthUser};
 use crate::AppState;
@@ -295,6 +295,8 @@ pub async fn create_monitor(
     auth_user: AuthUser,
     Json(payload): Json<CreateMonitorPayload>,
 ) -> ApiResult<(StatusCode, Json<MonitorSingleResponse>)> {
+    require_verified_email(&state, &auth_user)?;
+
     let name = payload.name.trim().to_string();
     if name.is_empty() {
         return Err(api_err(StatusCode::BAD_REQUEST, "Monitor name is required"));

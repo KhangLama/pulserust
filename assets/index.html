@@ -1601,6 +1601,7 @@
             </div>
 
             <div id="auth-error" class="alert alert-error hidden"></div>
+            <div id="auth-verified-banner" class="alert alert-success hidden">Email verified! Your account is now active.</div>
             <div id="auth-closed-note" class="alert alert-info hidden">Public registration is currently disabled by the administrator.</div>
 
             <form id="auth-form">
@@ -1670,6 +1671,15 @@
     </header>
 
     <main class="container">
+      <div id="email-verified-banner" class="alert alert-success hidden" style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:16px;">
+        <span>Email verified! Your account is now active.</span>
+        <button type="button" id="btn-dismiss-verified-banner" class="btn btn-sm">Dismiss</button>
+      </div>
+      <div id="email-verify-banner" class="alert hidden" style="background: var(--amber-soft); border-color: rgba(245, 158, 11, 0.35); color: var(--amber-text); display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:16px;">
+        <span>Please verify your email address (<strong id="verify-banner-email"></strong>) to create monitors, notification channels, and status pages.</span>
+        <button type="button" id="btn-resend-verification" class="btn btn-sm">Resend verification email</button>
+      </div>
+
       <!-- Monitors Tab -->
       <section id="panel-monitors">
         <div class="section-header">
@@ -2150,9 +2160,10 @@
       }
 
       const state = {
-        config: { app_name: 'PulseRust', app_url: window.location.origin, allow_registration: true },
+        config: { app_name: 'PulseRust', app_url: window.location.origin, allow_registration: true, email_verification_required: false },
         user: null,
         quotas: null,
+        justVerified: false,
         authMode: 'login',
         activeTab: 'monitors',
         monitors: [],
@@ -2355,12 +2366,33 @@
         $('auth-error').classList.add('hidden');
       }
 
+      function updateVerificationBanner() {
+        const verifyBanner = $('email-verify-banner');
+        const verifyEmailEl = $('verify-banner-email');
+        if (verifyBanner && verifyEmailEl) {
+          const needsVerify = Boolean(state.user && !state.user.email_verified);
+          verifyBanner.classList.toggle('hidden', !needsVerify);
+          if (needsVerify) {
+            verifyEmailEl.textContent = state.user.email || '';
+          }
+        }
+        const verifiedBanner = $('email-verified-banner');
+        if (verifiedBanner) {
+          verifiedBanner.classList.toggle('hidden', !state.justVerified);
+        }
+      }
+
       function showAuthView() {
         stopPolling();
         closeUserMenu();
         $('boot-screen').classList.add('hidden');
         $('app-view').classList.add('hidden');
         $('auth-view').classList.remove('hidden');
+
+        const authVerified = $('auth-verified-banner');
+        if (authVerified) {
+          authVerified.classList.toggle('hidden', !state.justVerified);
+        }
 
         const allowReg = state.config.allow_registration !== false;
         $('tab-register').disabled = !allowReg;
@@ -2381,6 +2413,7 @@
         $('auth-view').classList.add('hidden');
         $('app-view').classList.remove('hidden');
         updateUserHeader();
+        updateVerificationBanner();
         $('nav-tab-admin').classList.toggle('hidden', !(state.user && state.user.is_admin));
         renderSettings();
         syncMonitorFilterUi();
@@ -2439,6 +2472,16 @@
       async function boot() {
         renderThemeIcons();
         try {
+          const params = new URLSearchParams(window.location.search);
+          if (params.get('verified') === '1') {
+            state.justVerified = true;
+            params.delete('verified');
+            const remaining = params.toString();
+            const cleanUrl = window.location.pathname + (remaining ? '?' + remaining : '');
+            try {
+              window.history.replaceState(null, '', cleanUrl);
+            } catch (_) {}
+          }
           const cfg = await api('/api/public/config').catch(() => null);
           if (cfg && cfg.app_name) {
             state.config = cfg;
@@ -3384,6 +3427,8 @@
         await api('/api/auth/logout', { method: 'POST' }).catch(() => null);
         state.user = null;
         state.quotas = null;
+        state.justVerified = false;
+        updateVerificationBanner();
         state.monitors = [];
         state.summary = { total: 0, up: 0, down: 0, paused: 0, pending: 0, avg_latency_ms: null, active_incidents: 0 };
         state.monitorSearch = '';
@@ -3416,6 +3461,30 @@
         } catch (_) {}
         showAuthView();
         toast('Signed out');
+      });
+
+      $('btn-dismiss-verified-banner').addEventListener('click', () => {
+        state.justVerified = false;
+        updateVerificationBanner();
+      });
+
+      $('btn-resend-verification').addEventListener('click', async () => {
+        const btn = $('btn-resend-verification');
+        btn.disabled = true;
+        try {
+          const res = await api('/api/auth/resend-verification', { method: 'POST' });
+          if (res && res.already_verified && state.user) {
+            state.user.email_verified = true;
+            updateVerificationBanner();
+            toast('Email is already verified', 'success');
+          } else {
+            toast('Verification email sent! Check your inbox.', 'success');
+          }
+        } catch (err) {
+          toast(err.message || 'Failed to resend verification email', 'error');
+        } finally {
+          btn.disabled = false;
+        }
       });
 
       // Monitors Toolbar Events

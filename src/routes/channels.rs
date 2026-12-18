@@ -7,7 +7,7 @@ use uuid::Uuid;
 
 use crate::models::{now_utc_rfc3339, ChannelDto, NotificationChannelRow};
 use crate::notifier::{send_channel_alert, AlertEvent};
-use crate::routes::{api_err, ApiResult};
+use crate::routes::{api_err, require_verified_email, ApiResult};
 use crate::security::{
     validate_discord_webhook_url, validate_target_url, validate_telegram_bot_token,
     validate_telegram_chat_id, AuthUser,
@@ -59,6 +59,8 @@ pub async fn create_channel(
     auth_user: AuthUser,
     Json(payload): Json<CreateChannelPayload>,
 ) -> ApiResult<(StatusCode, Json<SingleChannelResponse>)> {
+    require_verified_email(&state, &auth_user)?;
+
     let name = payload.name.trim().to_string();
     if name.is_empty() {
         return Err(api_err(StatusCode::BAD_REQUEST, "Channel name is required"));

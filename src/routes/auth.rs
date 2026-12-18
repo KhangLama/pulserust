@@ -1,12 +1,14 @@
-use axum::extract::State;
-use axum::http::header::SET_COOKIE;
+use axum::extract::{Query, State};
+use axum::http::header::{LOCATION, SET_COOKIE};
 use axum::http::{HeaderMap, HeaderValue, StatusCode};
-use axum::response::IntoResponse;
+use axum::response::{Html, IntoResponse};
 use axum::Json;
-use chrono::{Duration as ChronoDuration, Utc};
+use chrono::{DateTime, Duration as ChronoDuration, Utc};
 use serde::{Deserialize, Serialize};
+use sqlx::FromRow;
 use uuid::Uuid;
 
+use crate::mailer;
 use crate::models::{format_utc_rfc3339, now_utc_rfc3339, QuotasDto, UserDto, UserRow};
 use crate::routes::{api_err, ApiResult};
 use crate::security::{
@@ -34,6 +36,83 @@ pub struct AuthResponse {
 pub struct ApiKeyResponse {
     pub api_key: String,
     pub api_key_prefix: String,
+}
+
+#[derive(Deserialize)]
+pub struct VerifyEmailQuery {
+    pub token: Option<String>,
+}
+
+#[derive(FromRow)]
+struct EmailVerificationTokenRow {
+    user_id: String,
+    expires_at: String,
+}
+
+fn verification_error_html(app_name: &str, title: &str, message: &str) -> Html<String> {
+    let escape = |s: &str| -> String {
+        let mut out = String::with_capacity(s.len());
+        for ch in s.chars() {
+            match ch {
+                '&' => out.push_str("&amp;"),
+                '<' => out.push_str("&lt;"),
+                '>' => out.push_str("&gt;"),
+                '"' => out.push_str("&quot;"),
+                '\'' => out.push_str("&#39;"),
+                _ => out.push(ch),
+            }
+        }
+        out
+    };
+    let app_esc = escape(app_name);
+    let title_esc = escape(title);
+    let msg_esc = escape(message);
+    Html(format!(
+        "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"UTF-8\" /><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\" />\
+         <title>{title_esc} - {app_esc}</title></head>\
+         <body style=\"margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#09090b;color:#f4f4f5;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;padding:24px;\">\
+         <div style=\"max-width:460px;width:100%;background:#111115;border:1px solid #27272f;border-top:2px solid #f97316;border-radius:12px;padding:28px;\">\
+         <h1 style=\"margin:0 0 10px;font-size:20px;\">{title_esc}</h1>\
+         <p style=\"margin:0 0 20px;color:#a1a1aa;line-height:1.5;\">{msg_esc}</p>\
+         <a href=\"/app\" style=\"display:inline-block;background:#f97316;color:#09090b;font-weight:600;text-decoration:none;padding:9px 16px;border-radius:6px;\">Back to {app_esc}</a>\
+         </div></body></html>"
+    ))
+}
+
+async fn create_verification_token(
+    state: &AppState,
+    user_id: &str,
+) -> Result<String, (StatusCode, Json<crate::models::ApiError>)> {
+    let token_id = Uuid::new_v4().to_string();
+    let raw_token = generate_random_hex(32);
+    let token_hash = sha256_hex(raw_token.as_bytes());
+    let now = Utc::now();
+    let created_at = format_utc_rfc3339(now);
+    let expires_at = format_utc_rfc3339(now + ChronoDuration::hours(24));
+
+    sqlx::query(
+        "INSERT INTO email_verification_tokens (id, user_id, token_hash, expires_at, created_at) \
+         VALUES (?, ?, ?, ?, ?)",
+    )
+    .bind(&token_id)
+    .bind(user_id)
+    .bind(&token_hash)
+    .bind(&expires_at)
+    .bind(&created_at)
+    .execute(&state.pool)
+    .await
+    .map_err(|e| {
+        api_err(
+            StatusCode::INTERNAL_SERVER_ERROR,
+            format!("Failed to create verification token: {e}"),
+        )
+    })?;
+
+    Ok(format!(
+        "{}/verify-email?token={}",
+        state.config.app_url.trim_end_matches('/'),
+        raw_token
+    ))
 }
 
 fn is_valid_email(email: &str) -> bool {
@@ -132,16 +211,24 @@ pub async fn register(
     } else {
         0
     };
+    let require_verification: i64 = if state.config.require_email_verification {
+        1
+    } else {
+        0
+    };
 
     let insert_res = sqlx::query(
-        "INSERT INTO users (id, email, password_hash, plan, is_admin, is_disabled, created_at) \
-         VALUES (?, ?, ?, ?, CASE WHEN NOT EXISTS (SELECT 1 FROM users) THEN 1 ELSE ? END, 0, ?)",
+        "INSERT INTO users (id, email, password_hash, plan, is_admin, is_disabled, email_verified, created_at) \
+         VALUES (?, ?, ?, ?, CASE WHEN NOT EXISTS (SELECT 1 FROM users) THEN 1 ELSE ? END, 0, \
+                 CASE WHEN NOT EXISTS (SELECT 1 FROM users) OR ? != 0 OR ? = 0 THEN 1 ELSE 0 END, ?)",
     )
     .bind(&user_id)
     .bind(&email)
     .bind(&password_hash)
     .bind(&plan)
     .bind(env_admin)
+    .bind(env_admin)
+    .bind(require_verification)
     .bind(&created_at)
     .execute(&state.pool)
     .await;
@@ -157,11 +244,49 @@ pub async fn register(
         ));
     }
 
-    let is_admin: i64 = sqlx::query_scalar("SELECT is_admin FROM users WHERE id = ?")
-        .bind(&user_id)
-        .fetch_one(&state.pool)
-        .await
-        .unwrap_or(env_admin);
+    #[derive(FromRow)]
+    struct RegisteredFlags {
+        is_admin: i64,
+        email_verified: i64,
+    }
+
+    let flags = sqlx::query_as::<_, RegisteredFlags>(
+        "SELECT is_admin, email_verified FROM users WHERE id = ?",
+    )
+    .bind(&user_id)
+    .fetch_one(&state.pool)
+    .await
+    .unwrap_or(RegisteredFlags {
+        is_admin: env_admin,
+        email_verified: if !state.config.require_email_verification || env_admin != 0 {
+            1
+        } else {
+            0
+        },
+    });
+
+    if flags.email_verified == 0 {
+        match create_verification_token(&state, &user_id).await {
+            Ok(verify_url) => {
+                if let Err(err) =
+                    mailer::send_verification_email(&state.config, &email, &verify_url).await
+                {
+                    tracing::warn!(
+                        "Failed to send verification email during registration for {}: {}",
+                        email,
+                        err
+                    );
+                }
+            }
+            Err((_code, err)) => {
+                tracing::warn!(
+                    "Failed to create verification token during registration for {}: {}",
+                    email,
+                    err.error
+                );
+            }
+        }
+    }
 
     let cookie_header = create_session_cookie(&state, &user_id).await?;
     let user_dto = UserDto {
@@ -169,8 +294,9 @@ pub async fn register(
         email,
         plan: plan.clone(),
         api_key_prefix: None,
-        is_admin: is_admin != 0,
+        is_admin: flags.is_admin != 0,
         is_disabled: false,
+        email_verified: flags.email_verified != 0,
         created_at,
     };
     let quotas = quotas_for_plan(&plan, &state.config);
@@ -216,7 +342,7 @@ pub async fn login(
         ));
     }
     let user: Option<UserRow> = sqlx::query_as(
-        "SELECT id, email, password_hash, plan, api_key_hash, api_key_prefix, is_admin, is_disabled, created_at FROM users WHERE email = ?",
+        "SELECT id, email, password_hash, plan, api_key_hash, api_key_prefix, is_admin, is_disabled, email_verified, created_at FROM users WHERE email = ?",
     )
     .bind(&email)
     .fetch_optional(&state.pool)
@@ -311,4 +437,125 @@ pub async fn regenerate_api_key(
         api_key,
         api_key_prefix: prefix,
     }))
+}
+
+pub async fn verify_email(
+    State(state): State<AppState>,
+    Query(query): Query<VerifyEmailQuery>,
+) -> impl IntoResponse {
+    let raw_token = query.token.as_deref().map(str::trim).unwrap_or("");
+    if raw_token.is_empty() {
+        return (
+            StatusCode::BAD_REQUEST,
+            verification_error_html(
+                &state.config.app_name,
+                "Invalid verification link",
+                "This verification link is missing a token. Please sign in and request a new verification email.",
+            ),
+        )
+            .into_response();
+    }
+
+    let token_hash = sha256_hex(raw_token.as_bytes());
+    let row: Option<EmailVerificationTokenRow> = sqlx::query_as(
+        "SELECT user_id, expires_at FROM email_verification_tokens WHERE token_hash = ?",
+    )
+    .bind(&token_hash)
+    .fetch_optional(&state.pool)
+    .await
+    .ok()
+    .flatten();
+
+    let Some(token_row) = row else {
+        return (
+            StatusCode::BAD_REQUEST,
+            verification_error_html(
+                &state.config.app_name,
+                "Invalid or expired link",
+                "This verification link is invalid or has already been used. Please sign in to check your status or request a new email.",
+            ),
+        )
+            .into_response();
+    };
+
+    let is_expired = DateTime::parse_from_rfc3339(&token_row.expires_at)
+        .map(|dt| dt.with_timezone(&Utc) < Utc::now())
+        .unwrap_or(true);
+    if is_expired {
+        let _ = sqlx::query("DELETE FROM email_verification_tokens WHERE token_hash = ?")
+            .bind(&token_hash)
+            .execute(&state.pool)
+            .await;
+        return (
+            StatusCode::BAD_REQUEST,
+            verification_error_html(
+                &state.config.app_name,
+                "Verification link expired",
+                "This verification link has expired. Please sign in and click 'Resend verification email' to get a fresh link.",
+            ),
+        )
+            .into_response();
+    }
+
+    if let Err(e) = sqlx::query("UPDATE users SET email_verified = 1 WHERE id = ?")
+        .bind(&token_row.user_id)
+        .execute(&state.pool)
+        .await
+    {
+        tracing::error!("Failed to mark user verified: {e}");
+        return (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            verification_error_html(
+                &state.config.app_name,
+                "Verification failed",
+                "An unexpected error occurred while verifying your email. Please try again.",
+            ),
+        )
+            .into_response();
+    }
+
+    let _ = sqlx::query("DELETE FROM email_verification_tokens WHERE user_id = ?")
+        .bind(&token_row.user_id)
+        .execute(&state.pool)
+        .await;
+
+    (StatusCode::FOUND, [(LOCATION, "/app?verified=1")]).into_response()
+}
+
+pub async fn resend_verification(
+    State(state): State<AppState>,
+    auth_user: AuthUser,
+) -> ApiResult<Json<serde_json::Value>> {
+    if auth_user.email_verified {
+        return Ok(Json(serde_json::json!({
+            "ok": true,
+            "already_verified": true
+        })));
+    }
+
+    let limiter_key = format!("verify:{}", auth_user.email);
+    if !state.email_auth_limiter.check(&limiter_key).await {
+        return Err(api_err(
+            StatusCode::TOO_MANY_REQUESTS,
+            "Too many verification email requests; please try again later",
+        ));
+    }
+
+    let verify_url = create_verification_token(&state, &auth_user.id).await?;
+    if let Err(err) = mailer::send_verification_email(&state.config, &auth_user.email, &verify_url).await {
+        tracing::warn!(
+            "Failed to resend verification email to {}: {}",
+            auth_user.email,
+            err
+        );
+        return Err(api_err(
+            StatusCode::BAD_GATEWAY,
+            format!("Failed to send verification email: {err}"),
+        ));
+    }
+
+    Ok(Json(serde_json::json!({
+        "ok": true,
+        "already_verified": false
+    })))
 }

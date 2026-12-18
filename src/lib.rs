@@ -1,6 +1,7 @@
 pub mod checker;
 pub mod config;
 pub mod db;
+pub mod mailer;
 pub mod models;
 pub mod notifier;
 pub mod routes;
@@ -46,7 +47,7 @@ pub async fn init_app_state(config: Config) -> Result<AppState, sqlx::Error> {
     ensure_rustls_provider();
     let pool = db::init_pool(&config.database_url).await?;
     for email in &config.admin_emails {
-        sqlx::query("UPDATE users SET is_admin = 1 WHERE email = ?")
+        sqlx::query("UPDATE users SET is_admin = 1, email_verified = 1 WHERE email = ?")
             .bind(email)
             .execute(&pool)
             .await?;
@@ -214,11 +215,16 @@ pub fn build_router(state: AppState) -> Router {
             get(routes::public::heartbeat_ping).post(routes::public::heartbeat_ping),
         )
         // Auth endpoints
+        .route("/verify-email", get(routes::auth::verify_email))
         .route("/api/auth/register", post(routes::auth::register))
         .route("/api/auth/login", post(routes::auth::login))
         .route("/api/auth/logout", post(routes::auth::logout))
         .route("/api/auth/me", get(routes::auth::me))
         .route("/api/auth/api-key", post(routes::auth::regenerate_api_key))
+        .route(
+            "/api/auth/resend-verification",
+            post(routes::auth::resend_verification),
+        )
         // Monitor endpoints
         .route(
             "/api/monitors",

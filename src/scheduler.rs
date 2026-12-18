@@ -582,6 +582,9 @@ pub async fn run_maintenance_once(
             self_hosted_unlimited: false,
             contact_url: String::new(),
             repo_url: String::new(),
+            resend_api_key: None,
+            mail_from: String::new(),
+            require_email_verification: false,
         };
         let quotas = quotas_for_plan(plan, &dummy_cfg);
         let cutoff_dt = now - ChronoDuration::days(quotas.raw_retention_days);

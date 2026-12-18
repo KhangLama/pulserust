@@ -140,6 +140,7 @@ pub struct PublicConfigResponse {
     pub app_url: String,
     pub allow_registration: bool,
     pub self_hosted_unlimited: bool,
+    pub email_verification_required: bool,
     pub repo_url: String,
     pub contact_url: String,
 }
@@ -150,6 +151,7 @@ pub async fn public_config(State(state): State<AppState>) -> Json<PublicConfigRe
         app_url: state.config.app_url.clone(),
         allow_registration: state.config.allow_registration,
         self_hosted_unlimited: state.config.self_hosted_unlimited,
+        email_verification_required: state.config.require_email_verification,
         repo_url: state.config.repo_url.clone(),
         contact_url: state.config.contact_url.clone(),
     })

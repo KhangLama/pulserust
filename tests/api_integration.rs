@@ -30,6 +30,9 @@ fn make_test_config(allow_private_targets: bool, allow_registration: bool, app_n
         contact_url: "mailto:lamminhkhang123a@gmail.com?subject=PulseRust%20Pro%20Upgrade"
             .to_string(),
         repo_url: "https://github.com/KhangLama/pulserust".to_string(),
+        resend_api_key: None,
+        mail_from: "Pulse <noreply@khanglam.id.vn>".to_string(),
+        require_email_verification: false,
     }
     .with_allow_private_targets_for_test(allow_private_targets)
 }
@@ -1976,4 +1979,186 @@ async fn landing_page_routes_hero_asset_and_self_hosted_unlimited_quotas() {
             "expected unlimited mode to allow monitor #{idx} at 10s interval: {mon_body}"
         );
     }
+}
+
+#[tokio::test]
+async fn email_verification_gates_resources_and_unlocks_on_verify() {
+    let mut cfg = make_test_config(false, true, "Pulse");
+    cfg.require_email_verification = true;
+    let state = init_app_state(cfg).await.expect("init verified-gate state");
+    let app = build_router(state.clone());
+
+    let (status, _, pub_cfg) = send_json(&app, "GET", "/api/public/config", None, None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(pub_cfg["email_verification_required"], true);
+
+    // First user becomes admin and is automatically email_verified = true
+    let (admin_cookie, admin_reg) =
+        register_user(&app, "admin@example.com", "password123").await;
+    assert_eq!(admin_reg["user"]["is_admin"], true);
+    assert_eq!(admin_reg["user"]["email_verified"], true);
+
+    let (status, _, _) = send_json(
+        &app,
+        "POST",
+        "/api/monitors",
+        Some(("Cookie", &admin_cookie)),
+        Some(json!({
+            "name": "Admin HB",
+            "monitor_type": "heartbeat",
+            "interval_secs": 60
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+
+    // Second user is a regular public signup -> email_verified = false
+    let (user_cookie, user_reg) =
+        register_user(&app, "newuser@example.com", "password123").await;
+    assert_eq!(user_reg["user"]["is_admin"], false);
+    assert_eq!(user_reg["user"]["email_verified"], false);
+    let user_id = user_reg["user"]["id"].as_str().unwrap().to_string();
+
+    // Registration created a verification token row
+    let token_count: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM email_verification_tokens WHERE user_id = ?")
+            .bind(&user_id)
+            .fetch_one(&state.pool)
+            .await
+            .unwrap();
+    assert_eq!(token_count, 1);
+
+    // Unverified user gets 403 on POST /api/monitors, /api/channels, /api/status-pages
+    let (status, _, err_mon) = send_json(
+        &app,
+        "POST",
+        "/api/monitors",
+        Some(("Cookie", &user_cookie)),
+        Some(json!({
+            "name": "Blocked HB",
+            "monitor_type": "heartbeat",
+            "interval_secs": 60
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN, "expected 403, got {err_mon}");
+
+    let (status, _, _) = send_json(
+        &app,
+        "POST",
+        "/api/channels",
+        Some(("Cookie", &user_cookie)),
+        Some(json!({
+            "name": "Blocked Webhook",
+            "channel_type": "webhook",
+            "config": { "url": "https://1.1.1.1/hook" }
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+
+    let (status, _, _) = send_json(
+        &app,
+        "POST",
+        "/api/status-pages",
+        Some(("Cookie", &user_cookie)),
+        Some(json!({
+            "slug": "blocked-page",
+            "title": "Blocked Page"
+        })),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+
+    // Invalid token returns 400 HTML error page
+    let (status, _, _) = send_req(
+        &app,
+        Request::builder()
+            .uri("/verify-email?token=nonexistent_token")
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+
+    // Insert a known verification token for the user and verify via GET /verify-email?token=...
+    let raw_token = "verify_test_token_abcdef123456";
+    let token_hash = pulserust::security::sha256_hex(raw_token.as_bytes());
+    let now = Utc::now();
+    let created_at = now.to_rfc3339_opts(SecondsFormat::Secs, true);
+    let expires_at = (now + ChronoDuration::hours(24)).to_rfc3339_opts(SecondsFormat::Secs, true);
+    sqlx::query(
+        "INSERT INTO email_verification_tokens (id, user_id, token_hash, expires_at, created_at) \
+         VALUES (?, ?, ?, ?, ?)",
+    )
+    .bind("tok-test-1")
+    .bind(&user_id)
+    .bind(&token_hash)
+    .bind(&expires_at)
+    .bind(&created_at)
+    .execute(&state.pool)
+    .await
+    .unwrap();
+
+    let (status, headers, _) = send_req(
+        &app,
+        Request::builder()
+            .uri(format!("/verify-email?token={raw_token}"))
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FOUND);
+    assert_eq!(
+        headers
+            .get(header::LOCATION)
+            .and_then(|v| v.to_str().ok()),
+        Some("/app?verified=1")
+    );
+
+    // User is now verified and tokens are cleaned up
+    let (status, _, me_body) =
+        send_json(&app, "GET", "/api/auth/me", Some(("Cookie", &user_cookie)), None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(me_body["user"]["email_verified"], true);
+
+    let remaining_tokens: i64 =
+        sqlx::query_scalar("SELECT COUNT(*) FROM email_verification_tokens WHERE user_id = ?")
+            .bind(&user_id)
+            .fetch_one(&state.pool)
+            .await
+            .unwrap();
+    assert_eq!(remaining_tokens, 0);
+
+    // Resend verification returns already_verified: true
+    let (status, _, resend_body) = send_json(
+        &app,
+        "POST",
+        "/api/auth/resend-verification",
+        Some(("Cookie", &user_cookie)),
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(resend_body["ok"], true);
+    assert_eq!(resend_body["already_verified"], true);
+
+    // Verified user can now create a monitor (201)
+    let (status, _, created_mon) = send_json(
+        &app,
+        "POST",
+        "/api/monitors",
+        Some(("Cookie", &user_cookie)),
+        Some(json!({
+            "name": "Unlocked HB",
+            "monitor_type": "heartbeat",
+            "interval_secs": 60
+        })),
+    )
+    .await;
+    assert_eq!(
+        status,
+        StatusCode::CREATED,
+        "expected verified user to create monitor: {created_mon}"
+    );
 }
