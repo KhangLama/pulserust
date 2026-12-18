@@ -141,6 +141,7 @@ pub struct PublicConfigResponse {
     pub allow_registration: bool,
     pub self_hosted_unlimited: bool,
     pub email_verification_required: bool,
+    pub google_oauth_enabled: bool,
     pub repo_url: String,
     pub contact_url: String,
 }
@@ -152,6 +153,7 @@ pub async fn public_config(State(state): State<AppState>) -> Json<PublicConfigRe
         allow_registration: state.config.allow_registration,
         self_hosted_unlimited: state.config.self_hosted_unlimited,
         email_verification_required: state.config.require_email_verification,
+        google_oauth_enabled: state.config.google_oauth_enabled(),
         repo_url: state.config.repo_url.clone(),
         contact_url: state.config.contact_url.clone(),
     })

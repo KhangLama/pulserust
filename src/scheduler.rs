@@ -585,6 +585,8 @@ pub async fn run_maintenance_once(
             resend_api_key: None,
             mail_from: String::new(),
             require_email_verification: false,
+            google_client_id: None,
+            google_client_secret: None,
         };
         let quotas = quotas_for_plan(plan, &dummy_cfg);
         let cutoff_dt = now - ChronoDuration::days(quotas.raw_retention_days);

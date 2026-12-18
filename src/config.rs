@@ -20,6 +20,8 @@ pub struct Config {
     pub resend_api_key: Option<String>,
     pub mail_from: String,
     pub require_email_verification: bool,
+    pub google_client_id: Option<String>,
+    pub google_client_secret: Option<String>,
 }
 
 impl Config {
@@ -119,6 +121,16 @@ impl Config {
             .map(|v| parse_bool_env(&v, resend_api_key.is_some()))
             .unwrap_or_else(|| resend_api_key.is_some());
 
+        let google_client_id = env::var("GOOGLE_CLIENT_ID")
+            .ok()
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty());
+
+        let google_client_secret = env::var("GOOGLE_CLIENT_SECRET")
+            .ok()
+            .map(|v| v.trim().to_string())
+            .filter(|v| !v.is_empty());
+
         Self {
             port,
             database_url,
@@ -137,6 +149,8 @@ impl Config {
             resend_api_key,
             mail_from,
             require_email_verification,
+            google_client_id,
+            google_client_secret,
         }
     }
 
@@ -148,6 +162,10 @@ impl Config {
 
     pub fn is_https(&self) -> bool {
         self.app_url.starts_with("https://")
+    }
+
+    pub fn google_oauth_enabled(&self) -> bool {
+        self.google_client_id.is_some() && self.google_client_secret.is_some()
     }
 }
 

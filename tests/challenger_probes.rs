@@ -43,6 +43,8 @@ fn make_test_config(
         resend_api_key: None,
         mail_from: "Pulse <noreply@khanglam.id.vn>".to_string(),
         require_email_verification: false,
+        google_client_id: None,
+        google_client_secret: None,
     }
     .with_allow_private_targets_for_test(allow_private_targets)
 }

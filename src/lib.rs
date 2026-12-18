@@ -216,6 +216,11 @@ pub fn build_router(state: AppState) -> Router {
         )
         // Auth endpoints
         .route("/verify-email", get(routes::auth::verify_email))
+        .route("/api/auth/google", get(routes::auth::google_auth_start))
+        .route(
+            "/api/auth/google/callback",
+            get(routes::auth::google_auth_callback),
+        )
         .route("/api/auth/register", post(routes::auth::register))
         .route("/api/auth/login", post(routes::auth::login))
         .route("/api/auth/logout", post(routes::auth::logout))

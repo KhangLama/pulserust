@@ -1615,6 +1615,23 @@
               </div>
               <button type="submit" id="auth-submit" class="btn btn-primary" style="width: 100%; margin-top: 6px;">Sign In</button>
             </form>
+
+            <div id="google-auth-wrap" class="hidden" style="margin-top: 14px;">
+              <div style="display:flex; align-items:center; gap:10px; margin-bottom:12px;">
+                <span style="flex:1; height:1px; background: var(--border);"></span>
+                <span style="font-size:11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em;">or</span>
+                <span style="flex:1; height:1px; background: var(--border);"></span>
+              </div>
+              <a id="btn-google-auth" href="/api/auth/google" class="btn" style="width: 100%; justify-content: center; gap: 10px; text-decoration: none;">
+                <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+                  <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
+                  <path fill="#34A853" d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.1.74-2.51 1.18-4.22 1.18-3.24 0-5.99-2.19-6.97-5.13H1.03v3.14C3.04 21.18 7.21 24 12 24Z"/>
+                  <path fill="#FBBC05" d="M5.03 14.04A7.22 7.22 0 0 1 4.65 12c0-.71.13-1.4.38-2.04V6.82H1.03A11.99 11.99 0 0 0 0 12c0 1.94.46 3.77 1.03 5.18l4-3.14Z"/>
+                  <path fill="#EA4335" d="M12 4.75c1.8 0 3.41.62 4.68 1.83l3.51-3.51C18.07 1.19 15.3 0 12 0 7.21 0 3.04 2.82 1.03 6.82l4 3.14C6.01 6.94 8.76 4.75 12 4.75Z"/>
+                </svg>
+                <span>Continue with Google</span>
+              </a>
+            </div>
           </div>
         </div>
       </div>
@@ -2164,10 +2181,11 @@
       }
 
       const state = {
-        config: { app_name: 'PulseRust', app_url: window.location.origin, allow_registration: true, email_verification_required: false },
+        config: { app_name: 'PulseRust', app_url: window.location.origin, allow_registration: true, email_verification_required: false, google_oauth_enabled: false },
         user: null,
         quotas: null,
         justVerified: false,
+        authError: '',
         verificationNotice: '',
         verificationSendFailed: false,
         resendCooldownTimer: null,
@@ -2462,6 +2480,17 @@
         $('auth-closed-note').classList.toggle('hidden', allowReg);
         const initialMode = (window.location.pathname === '/signup' && allowReg) ? 'register' : 'login';
         setAuthMode(initialMode);
+
+        const googleWrap = $('google-auth-wrap');
+        if (googleWrap) {
+          googleWrap.classList.toggle('hidden', !Boolean(state.config.google_oauth_enabled));
+        }
+
+        if (state.authError) {
+          $('auth-error').textContent = state.authError;
+          $('auth-error').classList.remove('hidden');
+          state.authError = '';
+        }
       }
 
       function showAppView() {
@@ -2534,9 +2563,27 @@
         renderThemeIcons();
         try {
           const params = new URLSearchParams(window.location.search);
+          let mutatedParams = false;
           if (params.get('verified') === '1') {
             state.justVerified = true;
             params.delete('verified');
+            mutatedParams = true;
+          }
+          const authErr = params.get('auth_error');
+          if (authErr) {
+            if (authErr === 'account_disabled') {
+              state.authError = 'This account has been disabled by an administrator.';
+            } else if (authErr === 'registration_disabled') {
+              state.authError = 'Public registration is currently disabled by the administrator.';
+            } else if (authErr === 'rate_limited') {
+              state.authError = 'Too many authentication attempts. Please try again later.';
+            } else {
+              state.authError = 'Google sign-in could not be completed. Please try again.';
+            }
+            params.delete('auth_error');
+            mutatedParams = true;
+          }
+          if (mutatedParams) {
             const remaining = params.toString();
             const cleanUrl = window.location.pathname + (remaining ? '?' + remaining : '');
             try {

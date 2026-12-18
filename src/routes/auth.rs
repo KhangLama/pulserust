@@ -1,22 +1,25 @@
 use axum::extract::{Query, State};
-use axum::http::header::{LOCATION, SET_COOKIE};
+use axum::http::header::{CONTENT_TYPE, LOCATION, SET_COOKIE};
 use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::response::{Html, IntoResponse};
 use axum::Json;
 use chrono::{DateTime, Duration as ChronoDuration, Utc};
 use serde::{Deserialize, Serialize};
 use sqlx::FromRow;
+use std::time::Duration;
 use uuid::Uuid;
 
 use crate::mailer;
 use crate::models::{format_utc_rfc3339, now_utc_rfc3339, QuotasDto, UserDto, UserRow};
 use crate::routes::{api_err, ApiResult};
 use crate::security::{
-    build_clear_session_cookie_header, build_set_session_cookie_header,
-    create_signed_session_cookie_value, extract_session_cookie_value, generate_api_key,
+    build_clear_oauth_state_cookie_header, build_clear_session_cookie_header,
+    build_set_oauth_state_cookie_header, build_set_session_cookie_header,
+    create_signed_oauth_state, create_signed_session_cookie_value,
+    extract_oauth_state_cookie_value, extract_session_cookie_value, generate_api_key,
     generate_random_hex, hash_password, parse_and_verify_session_cookie, quotas_for_plan,
-    sha256_hex, verify_dummy_password, verify_password, AuthUser, OptionalClientIp,
-    MAX_PASSWORD_LEN, SESSION_TTL_SECS,
+    sha256_hex, verify_dummy_password, verify_password, verify_signed_oauth_state, AuthUser,
+    OptionalClientIp, MAX_PASSWORD_LEN, SESSION_TTL_SECS,
 };
 use crate::AppState;
 
@@ -569,4 +572,264 @@ pub async fn resend_verification(
         "ok": true,
         "already_verified": false
     })))
+}
+
+#[derive(Deserialize)]
+pub struct GoogleCallbackQuery {
+    pub code: Option<String>,
+    pub state: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct GoogleTokenResponse {
+    access_token: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct GoogleUserInfoResponse {
+    email: Option<String>,
+    email_verified: Option<bool>,
+}
+
+fn google_auth_error_redirect(reason: &str, is_https: bool) -> axum::response::Response {
+    let clear_state = build_clear_oauth_state_cookie_header(is_https);
+    let target = format!("/app?auth_error={reason}");
+    let mut resp = (StatusCode::FOUND, [(LOCATION, target)]).into_response();
+    if let Ok(hv) = HeaderValue::from_str(&clear_state) {
+        resp.headers_mut().insert(SET_COOKIE, hv);
+    }
+    resp
+}
+
+pub async fn google_auth_start(
+    State(state): State<AppState>,
+    OptionalClientIp(client_ip): OptionalClientIp,
+) -> axum::response::Response {
+    if !state.config.google_oauth_enabled() {
+        return StatusCode::NOT_FOUND.into_response();
+    }
+    if !state.rate_limiter.check(&client_ip).await {
+        return (
+            StatusCode::TOO_MANY_REQUESTS,
+            Json(crate::models::ApiError::new(
+                "Too many authentication attempts; please try again later",
+            )),
+        )
+            .into_response();
+    }
+
+    let Some(client_id) = state.config.google_client_id.as_deref() else {
+        return StatusCode::NOT_FOUND.into_response();
+    };
+
+    let oauth_state = create_signed_oauth_state(&state.config.app_secret);
+    let redirect_uri = format!("{}/api/auth/google/callback", state.config.app_url);
+    let Ok(auth_url) = url::Url::parse_with_params(
+        "https://accounts.google.com/o/oauth2/v2/auth",
+        &[
+            ("client_id", client_id),
+            ("redirect_uri", redirect_uri.as_str()),
+            ("response_type", "code"),
+            ("scope", "openid email profile"),
+            ("state", oauth_state.as_str()),
+            ("prompt", "select_account"),
+        ],
+    ) else {
+        return StatusCode::INTERNAL_SERVER_ERROR.into_response();
+    };
+
+    let cookie_header = build_set_oauth_state_cookie_header(&oauth_state, state.config.is_https());
+    let mut resp = (StatusCode::FOUND, [(LOCATION, auth_url.to_string())]).into_response();
+    if let Ok(hv) = HeaderValue::from_str(&cookie_header) {
+        resp.headers_mut().insert(SET_COOKIE, hv);
+    }
+    resp
+}
+
+pub async fn google_auth_callback(
+    State(state): State<AppState>,
+    OptionalClientIp(client_ip): OptionalClientIp,
+    headers: HeaderMap,
+    Query(query): Query<GoogleCallbackQuery>,
+) -> axum::response::Response {
+    let is_https = state.config.is_https();
+    if !state.config.google_oauth_enabled() {
+        return google_auth_error_redirect("google_failed", is_https);
+    }
+    if !state.rate_limiter.check(&client_ip).await {
+        return google_auth_error_redirect("rate_limited", is_https);
+    }
+
+    let Some(client_id) = state.config.google_client_id.as_deref() else {
+        return google_auth_error_redirect("google_failed", is_https);
+    };
+    let Some(client_secret) = state.config.google_client_secret.as_deref() else {
+        return google_auth_error_redirect("google_failed", is_https);
+    };
+
+    let code = query.code.as_deref().map(str::trim).unwrap_or("");
+    let state_param = query.state.as_deref().map(str::trim).unwrap_or("");
+    let cookie_state = extract_oauth_state_cookie_value(&headers).unwrap_or_default();
+
+    if code.is_empty()
+        || state_param.is_empty()
+        || state_param != cookie_state.trim()
+        || !verify_signed_oauth_state(state_param, &state.config.app_secret)
+    {
+        return google_auth_error_redirect("google_failed", is_https);
+    }
+
+    let Ok(client) = reqwest::Client::builder()
+        .timeout(Duration::from_secs(10))
+        .build()
+    else {
+        return google_auth_error_redirect("google_failed", is_https);
+    };
+
+    let redirect_uri = format!("{}/api/auth/google/callback", state.config.app_url);
+    let form_body = url::form_urlencoded::Serializer::new(String::new())
+        .append_pair("code", code)
+        .append_pair("client_id", client_id)
+        .append_pair("client_secret", client_secret)
+        .append_pair("redirect_uri", &redirect_uri)
+        .append_pair("grant_type", "authorization_code")
+        .finish();
+
+    let token_resp = match client
+        .post("https://oauth2.googleapis.com/token")
+        .header(CONTENT_TYPE, "application/x-www-form-urlencoded")
+        .body(form_body)
+        .send()
+        .await
+    {
+        Ok(r) if r.status().is_success() => r,
+        Ok(r) => {
+            tracing::warn!("Google token exchange failed with status {}", r.status());
+            return google_auth_error_redirect("google_failed", is_https);
+        }
+        Err(e) => {
+            tracing::warn!("Google token exchange request failed: {e}");
+            return google_auth_error_redirect("google_failed", is_https);
+        }
+    };
+
+    let Ok(token_json) = token_resp.json::<GoogleTokenResponse>().await else {
+        return google_auth_error_redirect("google_failed", is_https);
+    };
+    let Some(access_token) = token_json
+        .access_token
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+    else {
+        return google_auth_error_redirect("google_failed", is_https);
+    };
+
+    let userinfo_resp = match client
+        .get("https://openidconnect.googleapis.com/v1/userinfo")
+        .bearer_auth(access_token)
+        .send()
+        .await
+    {
+        Ok(r) if r.status().is_success() => r,
+        Ok(r) => {
+            tracing::warn!("Google userinfo failed with status {}", r.status());
+            return google_auth_error_redirect("google_failed", is_https);
+        }
+        Err(e) => {
+            tracing::warn!("Google userinfo request failed: {e}");
+            return google_auth_error_redirect("google_failed", is_https);
+        }
+    };
+
+    let Ok(userinfo) = userinfo_resp.json::<GoogleUserInfoResponse>().await else {
+        return google_auth_error_redirect("google_failed", is_https);
+    };
+
+    let email = userinfo
+        .email
+        .as_deref()
+        .map(|s| s.trim().to_ascii_lowercase())
+        .unwrap_or_default();
+    if !userinfo.email_verified.unwrap_or(false) || !is_valid_email(&email) {
+        return google_auth_error_redirect("google_failed", is_https);
+    }
+
+    let existing = match sqlx::query_as::<_, UserRow>(
+        "SELECT id, email, password_hash, plan, api_key_prefix, is_admin, is_disabled, email_verified, created_at \
+         FROM users WHERE email = ?",
+    )
+    .bind(&email)
+    .fetch_optional(&state.pool)
+    .await
+    {
+        Ok(row) => row,
+        Err(e) => {
+            tracing::error!("DB error during Google login: {e}");
+            return google_auth_error_redirect("google_failed", is_https);
+        }
+    };
+
+    let user_id = if let Some(user) = existing {
+        if user.is_disabled != 0 {
+            return google_auth_error_redirect("account_disabled", is_https);
+        }
+        if user.email_verified == 0 {
+            let _ = sqlx::query("UPDATE users SET email_verified = 1 WHERE id = ?")
+                .bind(&user.id)
+                .execute(&state.pool)
+                .await;
+            let _ = sqlx::query("DELETE FROM email_verification_tokens WHERE user_id = ?")
+                .bind(&user.id)
+                .execute(&state.pool)
+                .await;
+        }
+        user.id
+    } else {
+        if !state.config.allow_registration {
+            return google_auth_error_redirect("registration_disabled", is_https);
+        }
+        let new_id = Uuid::new_v4().to_string();
+        let created_at = now_utc_rfc3339();
+        let env_admin: i64 = if state.config.admin_emails.contains(&email) {
+            1
+        } else {
+            0
+        };
+        let random_pw = generate_random_hex(32);
+        let Ok(password_hash) = hash_password(&random_pw) else {
+            return google_auth_error_redirect("google_failed", is_https);
+        };
+
+        if let Err(e) = sqlx::query(
+            "INSERT INTO users (id, email, password_hash, plan, is_admin, is_disabled, email_verified, created_at) \
+             VALUES (?, ?, ?, 'free', CASE WHEN NOT EXISTS (SELECT 1 FROM users) THEN 1 ELSE ? END, 0, 1, ?)",
+        )
+        .bind(&new_id)
+        .bind(&email)
+        .bind(&password_hash)
+        .bind(env_admin)
+        .bind(&created_at)
+        .execute(&state.pool)
+        .await
+        {
+            tracing::error!("Failed to create user via Google OAuth: {e}");
+            return google_auth_error_redirect("google_failed", is_https);
+        }
+        new_id
+    };
+
+    let Ok(session_cookie) = create_session_cookie(&state, &user_id).await else {
+        return google_auth_error_redirect("google_failed", is_https);
+    };
+    let clear_state = build_clear_oauth_state_cookie_header(is_https);
+
+    let mut resp = (StatusCode::FOUND, [(LOCATION, "/app")]).into_response();
+    if let Ok(hv) = HeaderValue::from_str(&session_cookie) {
+        resp.headers_mut().append(SET_COOKIE, hv);
+    }
+    if let Ok(hv) = HeaderValue::from_str(&clear_state) {
+        resp.headers_mut().append(SET_COOKIE, hv);
+    }
+    resp
 }

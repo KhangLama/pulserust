@@ -33,6 +33,8 @@ fn make_test_config(allow_private_targets: bool, allow_registration: bool, app_n
         resend_api_key: None,
         mail_from: "Pulse <noreply@khanglam.id.vn>".to_string(),
         require_email_verification: false,
+        google_client_id: None,
+        google_client_secret: None,
     }
     .with_allow_private_targets_for_test(allow_private_targets)
 }
@@ -2225,5 +2227,56 @@ async fn update_channel_preserves_secret_and_updates_fields() {
     assert_eq!(
         stored["bot_token"],
         "123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11"
+    );
+}
+
+#[tokio::test]
+async fn google_oauth_config_and_start_redirect_and_invalid_state_rejected() {
+    let mut cfg = make_test_config(false, true, "PulseRust");
+    cfg.google_client_id = Some("test-google-client.apps.googleusercontent.com".to_string());
+    cfg.google_client_secret = Some("test-google-secret".to_string());
+    let state = init_app_state(cfg).await.expect("init app");
+    let app = build_router(state);
+
+    let (status, _, pub_cfg) = send_json(&app, "GET", "/api/public/config", None, None).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(pub_cfg["google_oauth_enabled"], true);
+
+    let (status, headers, _) = send_req(
+        &app,
+        Request::builder()
+            .method("GET")
+            .uri("/api/auth/google")
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FOUND);
+    let location = headers.get(header::LOCATION).unwrap().to_str().unwrap();
+    assert!(
+        location.starts_with("https://accounts.google.com/o/oauth2/v2/auth?"),
+        "unexpected redirect location: {location}"
+    );
+    assert!(location.contains("test-google-client.apps.googleusercontent.com"));
+    let has_state_cookie = headers
+        .get_all(header::SET_COOKIE)
+        .iter()
+        .filter_map(|v| v.to_str().ok())
+        .any(|s| s.starts_with("pr_oauth_state="));
+    assert!(has_state_cookie, "expected pr_oauth_state cookie");
+
+    let (status, headers, _) = send_req(
+        &app,
+        Request::builder()
+            .method("GET")
+            .uri("/api/auth/google/callback?state=bad&code=123")
+            .body(Body::empty())
+            .unwrap(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::FOUND);
+    assert_eq!(
+        headers.get(header::LOCATION).unwrap().to_str().unwrap(),
+        "/app?auth_error=google_failed"
     );
 }

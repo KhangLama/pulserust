@@ -298,38 +298,104 @@ pub fn parse_and_verify_session_cookie(cookie_value: &str, secret: &str) -> Opti
     }
 }
 
-pub fn build_set_session_cookie_header(cookie_value: &str, is_https: bool) -> String {
-    let mut cookie = format!(
-        "{SESSION_COOKIE_NAME}={cookie_value}; Path=/; HttpOnly; SameSite=Lax; Max-Age={SESSION_TTL_SECS}"
-    );
+const OAUTH_STATE_COOKIE_NAME: &str = "pr_oauth_state";
+const OAUTH_STATE_TTL_SECS: i64 = 600;
+
+pub fn build_cookie_header(
+    name: &str,
+    cookie_value: &str,
+    max_age_secs: Option<i64>,
+    is_https: bool,
+) -> String {
+    let mut cookie = match max_age_secs {
+        Some(ttl) => format!("{name}={cookie_value}; Path=/; HttpOnly; SameSite=Lax; Max-Age={ttl}"),
+        None => format!("{name}={cookie_value}; Path=/; HttpOnly; SameSite=Lax"),
+    };
     if is_https {
         cookie.push_str("; Secure");
     }
     cookie
 }
 
-pub fn build_clear_session_cookie_header(is_https: bool) -> String {
-    let mut cookie =
-        format!("{SESSION_COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0");
-    if is_https {
-        cookie.push_str("; Secure");
-    }
-    cookie
-}
-
-pub fn extract_session_cookie_value(headers: &HeaderMap) -> Option<String> {
+pub fn extract_cookie_value(headers: &HeaderMap, target_name: &str) -> Option<String> {
     for val in headers.get_all(COOKIE) {
         let Ok(s) = val.to_str() else { continue };
         for pair in s.split(';') {
             let trimmed = pair.trim();
             if let Some((name, v)) = trimmed.split_once('=') {
-                if name.trim() == SESSION_COOKIE_NAME {
+                if name.trim() == target_name {
                     return Some(v.trim().to_string());
                 }
             }
         }
     }
     None
+}
+
+pub fn build_set_session_cookie_header(cookie_value: &str, is_https: bool) -> String {
+    build_cookie_header(
+        SESSION_COOKIE_NAME,
+        cookie_value,
+        Some(SESSION_TTL_SECS),
+        is_https,
+    )
+}
+
+pub fn build_clear_session_cookie_header(is_https: bool) -> String {
+    build_cookie_header(SESSION_COOKIE_NAME, "", Some(0), is_https)
+}
+
+pub fn extract_session_cookie_value(headers: &HeaderMap) -> Option<String> {
+    extract_cookie_value(headers, SESSION_COOKIE_NAME)
+}
+
+pub fn build_set_oauth_state_cookie_header(state_val: &str, is_https: bool) -> String {
+    build_cookie_header(
+        OAUTH_STATE_COOKIE_NAME,
+        state_val,
+        Some(OAUTH_STATE_TTL_SECS),
+        is_https,
+    )
+}
+
+pub fn build_clear_oauth_state_cookie_header(is_https: bool) -> String {
+    build_cookie_header(OAUTH_STATE_COOKIE_NAME, "", Some(0), is_https)
+}
+
+pub fn extract_oauth_state_cookie_value(headers: &HeaderMap) -> Option<String> {
+    extract_cookie_value(headers, OAUTH_STATE_COOKIE_NAME)
+}
+
+pub fn create_signed_oauth_state(secret: &str) -> String {
+    let nonce = generate_random_hex(16);
+    let exp = chrono::Utc::now().timestamp() + OAUTH_STATE_TTL_SECS;
+    let payload = format!("{nonce}.{exp}");
+    let sig = hmac_sha256_hex(secret, payload.as_bytes());
+    format!("{payload}.{sig}")
+}
+
+pub fn verify_signed_oauth_state(state_val: &str, secret: &str) -> bool {
+    let mut parts = state_val.splitn(3, '.');
+    let Some(nonce) = parts.next() else {
+        return false;
+    };
+    let Some(exp_str) = parts.next() else {
+        return false;
+    };
+    let Some(sig_hex) = parts.next() else {
+        return false;
+    };
+    if nonce.len() < 16 || !nonce.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return false;
+    }
+    let Ok(exp) = exp_str.parse::<i64>() else {
+        return false;
+    };
+    if chrono::Utc::now().timestamp() > exp {
+        return false;
+    }
+    let payload = format!("{nonce}.{exp_str}");
+    verify_hmac_sha256_hex(secret, payload.as_bytes(), sig_hex)
 }
 
 pub fn generate_api_key() -> (String, String, String) {
